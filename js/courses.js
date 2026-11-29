@@ -1,0 +1,903 @@
+(function (global) {
+  'use strict';
+
+  const FourWheel = (global.FourWheel = global.FourWheel || {});
+
+  const SURFACE_COLORS = {
+    normal: 0x334155,
+    start: 0x1e293b,
+    accent: 0xf97316,
+    boost: 0x06b6d4,
+    ice: 0x93c5fd,
+    mud: 0x78350f,
+    bounce: 0xec4899,
+    seesaw: 0xfacc15,
+    turntable: 0x8b5cf6,
+    moving: 0x14b8a6,
+    finish: 0x22c55e,
+  };
+
+  function buildSkywardCourse() {
+    // Course 1: Friendly, exhilarating uphill climb with ramps, seesaws, sweeper turntable, moving platforms & mega finish jump
+    const platforms = [
+      // Start plaza
+      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 16, h: 1, d: 22, color: 0x334155, trim: 0x38bdf8 },
+      // Warmup uphill ramp (+4m)
+      { kind: 'box', surface: 'normal', x: 0, y: 1.5, z: -22, w: 12, h: 1, d: 24, rx: 0.17, color: 0x475569, trim: 0xf97316 },
+      // Boost strip at top of first ramp
+      { kind: 'box', surface: 'boost', x: 0, y: 3.55, z: -38, w: 12, h: 1, d: 10, color: SURFACE_COLORS.boost },
+      // Jump gap (6m) onto wide bridge with pendulum
+      { kind: 'box', surface: 'normal', x: 0, y: 3.6, z: -58, w: 10, h: 1, d: 20, color: 0x334155, trim: 0x22c55e },
+      // Checkpoint 1 deck
+      { kind: 'box', surface: 'normal', x: 0, y: 3.8, z: -77, w: 14, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      // Twin seesaw planks (left & right choice!)
+      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: -3.8, y: 4.3, z: -92, w: 5.2, h: 0.8, d: 14, color: SURFACE_COLORS.seesaw },
+      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: 3.8, y: 4.3, z: -92, w: 5.2, h: 0.8, d: 14, color: SURFACE_COLORS.seesaw },
+      // Landing deck + Bounce pad up to upper tier
+      { kind: 'box', surface: 'normal', x: 0, y: 5.2, z: -108, w: 14, h: 1, d: 14, color: 0x334155, trim: 0xec4899 },
+      { kind: 'box', surface: 'bounce', bounceVel: 21, x: 0, y: 5.85, z: -112, w: 5.5, h: 0.5, d: 5.5, color: SURFACE_COLORS.bounce },
+      // Upper tier landing (+7m higher -> y = 12.2)
+      { kind: 'box', surface: 'normal', x: 0, y: 11.7, z: -127, w: 14, h: 1, d: 18, color: 0x334155, trim: 0x38bdf8 },
+      // Sweeper Turntable Arena
+      { kind: 'turntable', surface: 'normal', spinSpeed: 0.7, x: 0, y: 12.0, z: -146, w: 16, h: 1, d: 16, color: SURFACE_COLORS.turntable },
+      // Checkpoint 2 deck + uphill ramp
+      { kind: 'box', surface: 'normal', x: 0, y: 12.2, z: -164, w: 13, h: 1, d: 16, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'box', surface: 'normal', x: 0, y: 14.5, z: -182, w: 10, h: 1, d: 22, rx: 0.21, color: 0x475569, trim: 0xf97316 },
+      // Split path: narrow boost bridge (center) + wider safe left/right paths
+      { kind: 'box', surface: 'boost', x: 0, y: 16.8, z: -201, w: 4.5, h: 1, d: 16, color: SURFACE_COLORS.boost },
+      { kind: 'box', surface: 'normal', x: -6.2, y: 16.7, z: -201, w: 4.5, h: 1, d: 16, color: 0x334155 },
+      { kind: 'box', surface: 'normal', x: 6.2, y: 16.7, z: -201, w: 4.5, h: 1, d: 16, color: 0x334155 },
+      // Moving bridges climbing gently
+      { kind: 'moving', surface: 'normal', x: 0, y: 17.6, z: -217, w: 9, h: 1, d: 9, moveAmp: [4.5, 0, 0], moveSpeed: 1.5, movePhase: 0, color: SURFACE_COLORS.moving },
+      { kind: 'moving', surface: 'normal', x: 0, y: 18.8, z: -229, w: 9, h: 1, d: 9, moveAmp: [4.5, 0, 0], moveSpeed: 1.5, movePhase: Math.PI, color: SURFACE_COLORS.moving },
+      // Checkpoint 3 + Final Mega Launch Ramp
+      { kind: 'box', surface: 'normal', x: 0, y: 19.6, z: -244, w: 13, h: 1, d: 16, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'box', surface: 'boost', boostForce: 34, x: 0, y: 22.8, z: -262, w: 10, h: 1, d: 22, rx: 0.30, color: SURFACE_COLORS.boost },
+      // Grand Finish Podium
+      { kind: 'box', surface: 'finish', x: 0, y: 24.5, z: -292, w: 20, h: 1.5, d: 24, color: SURFACE_COLORS.finish, trim: 0xfbbf24 },
+    ];
+
+    const hazards = [
+      { kind: 'pendulum', x: 0, y: 11.5, z: -58, length: 6.9, radius: 1.15, speed: 2.1, phase: 0, axis: 'z', knockPower: 14 },
+      { kind: 'sweeper', x: 0, y: 13.4, z: -146, length: 14.5, radius: 0.55, speed: 1.85, phase: 0, knockPower: 15 },
+      { kind: 'pendulum', x: 0, y: 24.8, z: -201, length: 6.9, radius: 1.05, speed: 2.3, phase: 1.2, axis: 'z', knockPower: 15 },
+    ];
+
+    const checkpoints = [
+      { x: 0, y: 4.4, z: -77, yaw: 0, label: 'Checkpoint 1' },
+      { x: 0, y: 12.8, z: -164, yaw: 0, label: 'Checkpoint 2' },
+      { x: 0, y: 20.2, z: -244, yaw: 0, label: 'Checkpoint Final' },
+    ];
+
+    const coins = [
+      { x: 0, y: 1.4, z: -16 }, { x: -2.2, y: 2.3, z: -24 }, { x: 2.2, y: 3.1, z: -30 },
+      { x: 0, y: 4.8, z: -38 }, { x: 0, y: 5.5, z: -45 },
+      { x: -3.8, y: 6.2, z: -92 }, { x: 3.8, y: 6.2, z: -92 },
+      { x: 0, y: 10.5, z: -116 }, { x: 0, y: 13.6, z: -140 }, { x: 0, y: 13.6, z: -152 },
+      { x: 0, y: 18.0, z: -198 }, { x: 0, y: 18.0, z: -204 },
+      { x: 0, y: 24.5, z: -260 }, { x: 0, y: 27.0, z: -275 },
+    ];
+
+    const itemCrates = [
+      { x: -3.5, y: 5.0, z: -74 },
+      { x: 3.5, y: 5.0, z: -74 },
+      { x: 0, y: 13.4, z: -162 },
+      { x: -3.2, y: 20.8, z: -242 },
+      { x: 3.2, y: 20.8, z: -242 },
+    ];
+
+    const waypoints = [
+      { x: 0, y: 0, z: -10, boost: true },
+      { x: 0, y: 4, z: -38, boost: true, jump: true },
+      { x: 0, y: 4, z: -58 },
+      { x: 0, y: 4.3, z: -77 },
+      { x: 3.5, y: 5.4, z: -92 },
+      { x: 0, y: 5.8, z: -112, jump: false },
+      { x: 0, y: 12.2, z: -127 },
+      { x: 0, y: 12.6, z: -146, jump: true },
+      { x: 0, y: 12.8, z: -164 },
+      { x: 0, y: 17.3, z: -201, boost: true, jump: true },
+      { x: 0, y: 18.2, z: -217, jump: true },
+      { x: 0, y: 19.4, z: -229, jump: true },
+      { x: 0, y: 20.2, z: -244 },
+      { x: 0, y: 24.0, z: -268, boost: true, jump: true },
+      { x: 0, y: 25.3, z: -292 },
+    ];
+
+    return {
+      id: 'skyward',
+      name: 'Skyward Plaza',
+      difficulty: 'Pemula',
+      subtitle: 'Tanjakan cerah, jungkat-jungkit, turntable & mega ramp.',
+      skyTop: 0x0284c7,
+      skyBottom: 0xbae6fd,
+      fogColor: 0x93d5ff,
+      fallLimitY: -12,
+      startPos: { x: 0, y: 0.4, z: 4 },
+      startYaw: 0,
+      finishCenter: { x: 0, y: 25.5, z: -292 },
+      finishRadius: 11,
+      targetHeight: 26,
+      platforms,
+      hazards,
+      checkpoints,
+      coins,
+      itemCrates,
+      waypoints,
+    };
+  }
+
+  function buildNeonFactoryCourse() {
+    // Course 2: Zig-zag vertical factory climb with wind fans, ice alley, twin pendulums, elevator & bounce chain
+    const platforms = [
+      // Start deck
+      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 16, h: 1, d: 20, color: 0x1e293b, trim: 0x06b6d4 },
+      // Climb 1 straight ramp
+      { kind: 'box', surface: 'normal', x: 0, y: 2.2, z: -20, w: 10, h: 1, d: 24, rx: 0.23, color: 0x334155, trim: 0xf97316 },
+      // Corner deck turning RIGHT (+X)
+      { kind: 'box', surface: 'normal', x: 0, y: 4.8, z: -36, w: 12, h: 1, d: 12, color: 0x1e293b, trim: 0x06b6d4 },
+      // Wind Fan Bridge going +X
+      { kind: 'box', surface: 'normal', x: 18, y: 5.4, z: -36, w: 22, h: 1, d: 8.5, color: 0x334155, trim: 0x38bdf8 },
+      { kind: 'wind', x: 18, y: 7.4, z: -36, w: 20, h: 4, d: 9, windForce: [0, 0, 14] },
+      // Checkpoint 1 corner turning forward (-Z)
+      { kind: 'box', surface: 'normal', x: 34, y: 6.0, z: -36, w: 14, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      // Uphill Ice Drift Alley (-Z)
+      { kind: 'box', surface: 'ice', x: 34, y: 9.0, z: -56, w: 11, h: 1, d: 26, rx: 0.22, color: SURFACE_COLORS.ice },
+      { kind: 'box', surface: 'boost', x: 34, y: 12.0, z: -74, w: 11, h: 1, d: 12, color: SURFACE_COLORS.boost },
+      // Mud recovery trap & twin pendulum corridor
+      { kind: 'box', surface: 'mud', x: 34, y: 12.0, z: -89, w: 10, h: 1, d: 14, color: SURFACE_COLORS.mud },
+      { kind: 'box', surface: 'normal', x: 34, y: 12.2, z: -107, w: 9, h: 1, d: 20, color: 0x334155, trim: 0xf97316 },
+      // Checkpoint 2 + Elevator up!
+      { kind: 'box', surface: 'normal', x: 34, y: 12.4, z: -124, w: 14, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'moving', surface: 'normal', x: 34, y: 16.5, z: -138, w: 10, h: 1, d: 10, moveAmp: [0, 4.2, 0], moveSpeed: 1.35, movePhase: 0, color: SURFACE_COLORS.moving },
+      // High tower landing going LEFT (-X)
+      { kind: 'box', surface: 'normal', x: 34, y: 20.6, z: -152, w: 14, h: 1, d: 14, color: 0x334155, trim: 0xec4899 },
+      // Double Turntable Sweeper Gauntlet going -X
+      { kind: 'turntable', surface: 'normal', spinSpeed: -0.85, x: 18, y: 21.0, z: -152, w: 13, h: 1, d: 13, color: SURFACE_COLORS.turntable },
+      { kind: 'turntable', surface: 'normal', spinSpeed: 0.85, x: 3, y: 21.6, z: -152, w: 13, h: 1, d: 13, color: SURFACE_COLORS.turntable },
+      // Checkpoint 3 & Bounce Pad Stairway
+      { kind: 'box', surface: 'normal', x: -12, y: 22.0, z: -152, w: 14, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'box', surface: 'bounce', bounceVel: 21, x: -12, y: 22.7, z: -156, w: 5.5, h: 0.5, d: 5.5, color: SURFACE_COLORS.bounce },
+      { kind: 'box', surface: 'normal', x: -12, y: 28.5, z: -171, w: 12, h: 1, d: 16, color: 0x334155, trim: 0x38bdf8 },
+      { kind: 'box', surface: 'bounce', bounceVel: 24, x: -12, y: 29.2, z: -176, w: 5.5, h: 0.5, d: 5.5, color: SURFACE_COLORS.bounce },
+      // Final Turbo Ramp & Summit Finish
+      { kind: 'box', surface: 'boost', boostForce: 34, x: -12, y: 36.0, z: -195, w: 10, h: 1, d: 24, rx: 0.28, color: SURFACE_COLORS.boost },
+      { kind: 'box', surface: 'finish', x: -12, y: 39.0, z: -224, w: 20, h: 1.5, d: 24, color: SURFACE_COLORS.finish, trim: 0xfbbf24 },
+    ];
+
+    const hazards = [
+      { kind: 'pendulum', x: 34, y: 20.0, z: -102, length: 6.9, radius: 1.15, speed: 2.3, phase: 0, axis: 'z', knockPower: 15 },
+      { kind: 'pendulum', x: 34, y: 20.0, z: -112, length: 6.9, radius: 1.15, speed: 2.3, phase: Math.PI, axis: 'z', knockPower: 15 },
+      { kind: 'sweeper', x: 18, y: 22.4, z: -152, length: 12.2, radius: 0.55, speed: 2.1, phase: 0, knockPower: 15 },
+      { kind: 'sweeper', x: 3, y: 23.0, z: -152, length: 12.2, radius: 0.55, speed: -2.1, phase: 1.0, knockPower: 15 },
+    ];
+
+    const checkpoints = [
+      { x: 34, y: 6.6, z: -36, yaw: 0, label: 'Checkpoint 1' },
+      { x: 34, y: 13.0, z: -124, yaw: 0, label: 'Checkpoint 2' },
+      { x: -12, y: 22.6, z: -152, yaw: 0, label: 'Checkpoint 3' },
+    ];
+
+    const coins = [
+      { x: 0, y: 3.4, z: -20 }, { x: 14, y: 6.5, z: -36 }, { x: 22, y: 6.5, z: -36 },
+      { x: 34, y: 10.2, z: -56 }, { x: 34, y: 13.2, z: -74 },
+      { x: 34, y: 13.4, z: -107 }, { x: 34, y: 21.8, z: -138 },
+      { x: 18, y: 22.6, z: -152 }, { x: 3, y: 23.2, z: -152 },
+      { x: -12, y: 27.5, z: -162 }, { x: -12, y: 34.5, z: -182 },
+      { x: -12, y: 42.0, z: -206 },
+    ];
+
+    const itemCrates = [
+      { x: 0, y: 5.9, z: -36 },
+      { x: 34, y: 7.2, z: -36 },
+      { x: 34, y: 13.6, z: -121 },
+      { x: -12, y: 23.2, z: -149 },
+    ];
+
+    const waypoints = [
+      { x: 0, y: 0, z: -12, boost: true },
+      { x: 0, y: 5.4, z: -36 },
+      { x: 18, y: 6.0, z: -36, boost: true },
+      { x: 34, y: 6.6, z: -36 },
+      { x: 34, y: 9.6, z: -56, boost: true },
+      { x: 34, y: 12.6, z: -74, boost: true },
+      { x: 34, y: 12.8, z: -107, jump: true },
+      { x: 34, y: 13.0, z: -124 },
+      { x: 34, y: 17.5, z: -138, jump: true },
+      { x: 34, y: 21.2, z: -152 },
+      { x: 18, y: 21.6, z: -152, jump: true },
+      { x: 3, y: 22.2, z: -152, jump: true },
+      { x: -12, y: 22.6, z: -156 },
+      { x: -12, y: 29.1, z: -176 },
+      { x: -12, y: 38.2, z: -198, boost: true, jump: true },
+      { x: -12, y: 41.3, z: -224 },
+    ];
+
+    return {
+      id: 'factory',
+      name: 'Neon Factory Climb',
+      difficulty: 'Menengah',
+      subtitle: 'Kipas angin dorong, lintasan es licin, lift & rantai pegas.',
+      skyTop: 0x0f172a,
+      skyBottom: 0x0f766e,
+      fogColor: 0x134e4a,
+      fallLimitY: -12,
+      startPos: { x: 0, y: 0.4, z: 4 },
+      startYaw: 0,
+      finishCenter: { x: -12, y: 40.0, z: -224 },
+      finishRadius: 11,
+      targetHeight: 40,
+      platforms,
+      hazards,
+      checkpoints,
+      coins,
+      itemCrates,
+      waypoints,
+    };
+  }
+
+  function buildSummitGauntletCourse() {
+    // Course 3: Extreme vertical 4Wheel Challenge spiral climb to high clouds
+    const platforms = [
+      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 15, h: 1, d: 20, color: 0x334155, trim: 0xf59e0b },
+      // Steep ramp + narrow balance beam
+      { kind: 'box', surface: 'boost', x: 0, y: 2.6, z: -20, w: 9, h: 1, d: 22, rx: 0.27, color: SURFACE_COLORS.boost },
+      { kind: 'box', surface: 'normal', x: 0, y: 5.5, z: -40, w: 3.6, h: 1, d: 18, color: 0xf97316 },
+      // Seesaw bridge in mid-air
+      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: 0, y: 6.4, z: -59, w: 4.8, h: 0.8, d: 16, color: SURFACE_COLORS.seesaw },
+      // Checkpoint 1 + Ice Jump
+      { kind: 'box', surface: 'normal', x: 0, y: 6.8, z: -76, w: 13, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'box', surface: 'ice', x: 0, y: 9.8, z: -96, w: 8, h: 1, d: 24, rx: 0.24, color: SURFACE_COLORS.ice },
+      { kind: 'wind', x: 0, y: 12, z: -96, w: 10, h: 4, d: 22, windForce: [11, 0, 0] },
+      // Bounce Chain Climb
+      { kind: 'box', surface: 'normal', x: 0, y: 12.8, z: -116, w: 12, h: 1, d: 12, color: 0x334155, trim: 0xec4899 },
+      { kind: 'box', surface: 'bounce', bounceVel: 23, x: 0, y: 13.5, z: -119, w: 5, h: 0.5, d: 5, color: SURFACE_COLORS.bounce },
+      { kind: 'box', surface: 'normal', x: 0, y: 20.0, z: -135, w: 11, h: 1, d: 14, color: 0x334155, trim: 0x38bdf8 },
+      { kind: 'box', surface: 'bounce', bounceVel: 23, x: 0, y: 20.7, z: -139, w: 5, h: 0.5, d: 5, color: SURFACE_COLORS.bounce },
+      // Checkpoint 2 at +27m
+      { kind: 'box', surface: 'normal', x: 0, y: 27.0, z: -155, w: 14, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      // Moving Stepping Stones + Sweeper Tower
+      { kind: 'moving', surface: 'normal', x: 0, y: 28.2, z: -171, w: 8, h: 1, d: 8, moveAmp: [5.5, 0, 0], moveSpeed: 1.8, movePhase: 0, color: SURFACE_COLORS.moving },
+      { kind: 'turntable', surface: 'normal', spinSpeed: 1.0, x: 0, y: 29.4, z: -187, w: 15, h: 1, d: 15, color: SURFACE_COLORS.turntable },
+      { kind: 'moving', surface: 'normal', x: 0, y: 31.2, z: -203, w: 8, h: 1, d: 8, moveAmp: [5.5, 0, 0], moveSpeed: 1.8, movePhase: Math.PI, color: SURFACE_COLORS.moving },
+      // Checkpoint 3 + Mud & Double Pendulum Gauntlet
+      { kind: 'box', surface: 'normal', x: 0, y: 32.0, z: -219, w: 13, h: 1, d: 14, color: 0x1e293b, trim: 0x22c55e },
+      { kind: 'box', surface: 'normal', x: 0, y: 35.5, z: -241, w: 8.5, h: 1, d: 28, rx: 0.24, color: 0x475569, trim: 0xf97316 },
+      // Final Sky Mega Ramp
+      { kind: 'box', surface: 'boost', boostForce: 37, x: 0, y: 41.5, z: -268, w: 9, h: 1, d: 24, rx: 0.31, color: SURFACE_COLORS.boost },
+      // Summit Podium (+45m)
+      { kind: 'box', surface: 'finish', x: 0, y: 44.0, z: -299, w: 20, h: 1.6, d: 24, color: SURFACE_COLORS.finish, trim: 0xfbbf24 },
+    ];
+
+    const hazards = [
+      { kind: 'pendulum', x: 0, y: 12.6, z: -40, length: 6.2, radius: 1.05, speed: 2.3, phase: 0, axis: 'z', knockPower: 15 },
+      { kind: 'sweeper', x: 0, y: 30.8, z: -187, length: 14, radius: 0.55, speed: 2.35, phase: 0, knockPower: 16 },
+      { kind: 'pendulum', x: 0, y: 41.8, z: -236, length: 6.9, radius: 1.15, speed: 2.5, phase: 0, axis: 'z', knockPower: 16 },
+      { kind: 'pendulum', x: 0, y: 44.0, z: -246, length: 6.9, radius: 1.15, speed: 2.5, phase: Math.PI, axis: 'z', knockPower: 16 },
+    ];
+
+    const checkpoints = [
+      { x: 0, y: 7.4, z: -76, yaw: 0, label: 'Checkpoint 1' },
+      { x: 0, y: 27.6, z: -155, yaw: 0, label: 'Checkpoint 2' },
+      { x: 0, y: 32.6, z: -219, yaw: 0, label: 'Checkpoint 3' },
+    ];
+
+    const coins = [
+      { x: 0, y: 4.0, z: -20 }, { x: 0, y: 6.8, z: -40 }, { x: 0, y: 7.8, z: -59 },
+      { x: 0, y: 11.2, z: -96 }, { x: 0, y: 18.2, z: -124 }, { x: 0, y: 25.5, z: -144 },
+      { x: 0, y: 31.0, z: -187 }, { x: 0, y: 36.8, z: -241 },
+      { x: 0, y: 43.0, z: -268 }, { x: 0, y: 47.0, z: -284 },
+    ];
+
+    const itemCrates = [
+      { x: -3.2, y: 8.0, z: -73 },
+      { x: 3.2, y: 8.0, z: -73 },
+      { x: 0, y: 28.2, z: -152 },
+      { x: 0, y: 33.2, z: -216 },
+    ];
+
+    const waypoints = [
+      { x: 0, y: 0, z: -10, boost: true },
+      { x: 0, y: 6.2, z: -40 },
+      { x: 0, y: 7.0, z: -59 },
+      { x: 0, y: 7.4, z: -76 },
+      { x: -1.2, y: 10.4, z: -96, boost: true },
+      { x: 0, y: 13.4, z: -119 },
+      { x: 0, y: 20.6, z: -139 },
+      { x: 0, y: 27.6, z: -155 },
+      { x: 0, y: 28.8, z: -171, jump: true },
+      { x: 0, y: 30.0, z: -187, jump: true },
+      { x: 0, y: 31.8, z: -203, jump: true },
+      { x: 0, y: 32.6, z: -219 },
+      { x: 0, y: 36.2, z: -241 },
+      { x: 0, y: 42.2, z: -268, boost: true, jump: true },
+      { x: 0, y: 45.8, z: -299 },
+    ];
+
+    return {
+      id: 'gauntlet',
+      name: 'Summit Gauntlet',
+      difficulty: 'Ekstrem',
+      subtitle: 'Jembatan balok sempit, es + angin kencang, & pendulum ganda.',
+      skyTop: 0x1d4ed8,
+      skyBottom: 0xfdba74,
+      fogColor: 0xfed7aa,
+      fallLimitY: -12,
+      startPos: { x: 0, y: 0.4, z: 4 },
+      startYaw: 0,
+      finishCenter: { x: 0, y: 45.0, z: -299 },
+      finishRadius: 11,
+      targetHeight: 45,
+      platforms,
+      hazards,
+      checkpoints,
+      coins,
+      itemCrates,
+      waypoints,
+    };
+  }
+
+  function buildVolcanoSpireCourse() {
+    const platforms = [
+      // Start obsidian deck
+      { x: 0, y: 0, z: 0, w: 16, h: 1.5, d: 24, color: 0x292524, trim: 0xf97316 },
+      // Forward conveyor ramp
+      { x: 0, y: 1.8, z: -23, w: 11, h: 1.2, d: 20, rx: 0.16, surface: 'conveyor', conveyorSpeed: 12, color: 0x1e293b, trim: 0xea580c },
+      // Checkpoint 1 terrace
+      { x: 0, y: 4.5, z: -44, w: 14, h: 1.4, d: 14, color: 0x292524, trim: 0xf97316 },
+      // Blinking lava-glass stepping bridges
+      { kind: 'blinking', x: -3.2, y: 5.5, z: -59, w: 6.5, h: 1.0, d: 10, blinkPeriod: 4.0, blinkOffset: 0.0, color: 0x38bdf8, trim: 0xfef08a },
+      { kind: 'blinking', x: 3.2, y: 6.5, z: -72, w: 6.5, h: 1.0, d: 10, blinkPeriod: 4.0, blinkOffset: 2.0, color: 0x38bdf8, trim: 0xfef08a },
+      // Mid deck with twin pendulums
+      { x: 0, y: 7.5, z: -92, w: 14, h: 1.4, d: 24, color: 0x292524, trim: 0xdc2626 },
+      // Reverse conveyor challenge (pushes backward!)
+      { x: 0, y: 9.0, z: -118, w: 10, h: 1.2, d: 22, ry: Math.PI, surface: 'conveyor', conveyorSpeed: 7.5, color: 0x1e293b, trim: 0xef4444 },
+      // Checkpoint 2 + Bounce launch
+      { x: 0, y: 10.5, z: -140, w: 14, h: 1.4, d: 14, color: 0x292524, trim: 0xf97316 },
+      { x: 0, y: 11.4, z: -154, w: 7, h: 1.1, d: 7, surface: 'bounce', bounceVel: 23, color: 0xec4899, trim: 0xfef08a },
+      // Upper bounce landing
+      { x: 0, y: 20.5, z: -172, w: 12, h: 1.4, d: 16, color: 0x292524, trim: 0xf97316 },
+      // Turntable sweeper ring
+      { kind: 'turntable', x: 0, y: 21.8, z: -194, w: 14, h: 1.2, d: 14, spinSpeed: -0.9, color: 0x44403c, trim: 0xfacc15 },
+      // Moving magma bridge
+      { kind: 'moving', x: 0, y: 23.2, z: -214, w: 8, h: 1.1, d: 14, moveAmp: [5.5, 0, 0], moveSpeed: 1.4, color: 0x7c2d12, trim: 0xf97316 },
+      // Checkpoint 3 + Final Boost Sky Ramp
+      { x: 0, y: 24.5, z: -234, w: 14, h: 1.4, d: 14, color: 0x292524, trim: 0xf97316 },
+      { x: 0, y: 31.5, z: -264, w: 11, h: 1.4, d: 42, rx: 0.34, surface: 'boost', boostForce: 34, color: 0x0284c7, trim: 0x38bdf8 },
+      // Volcano Summit Finish!
+      { x: 0, y: 44.5, z: -308, w: 22, h: 1.8, d: 24, surface: 'finish', color: 0xffffff, trim: 0xfbbf24 },
+    ];
+
+    const hazards = [
+      { kind: 'pendulum', x: -1.5, y: 15.0, z: -86, length: 6.2, radius: 1.15, speed: 2.3, maxAngle: 0.9, axis: 'z', knockPower: 16 },
+      { kind: 'pendulum', x: 1.5, y: 15.0, z: -98, length: 6.2, radius: 1.15, speed: 2.3, phase: Math.PI, maxAngle: 0.9, axis: 'z', knockPower: 16 },
+      { kind: 'sweeper', x: 0, y: 23.1, z: -194, length: 13, radius: 0.55, speed: 2.2, knockPower: 16 },
+    ];
+
+    const checkpoints = [
+      { x: 0, y: 5.2, z: -44, yaw: 0 },
+      { x: 0, y: 11.2, z: -140, yaw: 0 },
+      { x: 0, y: 25.2, z: -234, yaw: 0 },
+    ];
+
+    const coins = [
+      [0, 3.2, -23], [-3.2, 6.8, -59], [3.2, 7.8, -72], [0, 9.0, -92],
+      [0, 10.6, -118], [0, 17.5, -162], [0, 23.5, -194], [0, 24.8, -214], [0, 34, -264],
+    ];
+
+    const itemCrates = [
+      [0, 1.8, -10],
+      [-3, 6.2, -46],
+      [0, 12.2, -142],
+      [0, 26.2, -236],
+    ];
+
+    const waypoints = [
+      { x: 0, y: 1, z: -14 },
+      { x: 0, y: 5.2, z: -44 },
+      { x: -3.2, y: 6.2, z: -59 },
+      { x: 3.2, y: 7.2, z: -72 },
+      { x: 0, y: 8.2, z: -92 },
+      { x: 0, y: 10.0, z: -118 },
+      { x: 0, y: 11.2, z: -140 },
+      { x: 0, y: 12.0, z: -154, jump: true },
+      { x: 0, y: 21.2, z: -172 },
+      { x: 0, y: 22.5, z: -194 },
+      { x: 0, y: 24.0, z: -214 },
+      { x: 0, y: 25.2, z: -234 },
+      { x: 0, y: 32, z: -264 },
+      { x: 0, y: 45.5, z: -305 },
+    ];
+
+    return {
+      id: 'volcano',
+      name: 'Volcano Turbo Spire',
+      difficulty: 'Chaos',
+      badgeColor: '#ef4444',
+      subtitle: 'Konveyor turbo, jembatan kaca berkedip, bandul ganda & tanjakan kawah.',
+      skyTop: 0x450a0a,
+      skyBottom: 0x7c2d12,
+      fogColor: 0x451a03,
+      startPos: { x: 0, y: 1.5, z: 7 },
+      startYaw: 0,
+      fallLimitY: -12,
+      finishCenter: { x: 0, y: 45.4, z: -308 },
+      finishRadius: 11,
+      targetHeight: 46,
+      platforms,
+      hazards,
+      checkpoints,
+      coins,
+      itemCrates,
+      waypoints,
+    };
+  }
+
+  const COURSE_BUILDERS = [buildSkywardCourse, buildNeonFactoryCourse, buildSummitGauntletCourse, buildVolcanoSpireCourse];
+
+  function getCourseList() {
+    return COURSE_BUILDERS.map((fn) => fn());
+  }
+
+  function createStripeTexture(colorA, colorB) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = colorA;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = colorB;
+    for (let y = -128; y < 256; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + 32);
+      ctx.lineTo(64, y);
+      ctx.lineTo(128, y + 32);
+      ctx.lineTo(128, y + 48);
+      ctx.lineTo(64, y + 16);
+      ctx.lineTo(0, y + 48);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 3);
+    return tex;
+  }
+
+  function createCheckerTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#ffffff' : '#0f172a';
+        ctx.fillRect(x * 32, y * 32, 32, 32);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    return tex;
+  }
+
+  class CourseWorld {
+    constructor(scene, enableShadow) {
+      this.scene = scene;
+      this.enableShadow = enableShadow;
+      this.group = new THREE.Group();
+      scene.add(this.group);
+
+      this.platforms = [];
+      this.hazards = [];
+      this.checkpoints = [];
+      this.coins = [];
+      this.crates = [];
+      this.windFans = [];
+      this.decorClouds = [];
+      this.boostTex = createStripeTexture('#0284c7', '#67e8f9');
+      this.conveyorTex = createStripeTexture('#1e293b', '#f97316');
+      this.finishTex = createCheckerTexture();
+      this.def = null;
+    }
+
+    clear() {
+      while (this.group.children.length > 0) {
+        this.group.remove(this.group.children[0]);
+      }
+      this.platforms = [];
+      this.hazards = [];
+      this.checkpoints = [];
+      this.coins = [];
+      this.crates = [];
+      this.windFans = [];
+      this.decorClouds = [];
+    }
+
+    load(courseDef) {
+      this.clear();
+      this.def = courseDef;
+
+      // Sky & Fog
+      this.scene.background = new THREE.Color(courseDef.skyBottom);
+      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, 0.0055);
+
+      // Decorative clouds floating in background
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+      const cloudGeo = new THREE.BoxGeometry(1, 1, 1);
+      for (let i = 0; i < 24; i++) {
+        const cloud = new THREE.Group();
+        const side = i % 2 === 0 ? -1 : 1;
+        cloud.position.set(
+          side * (26 + Math.random() * 50),
+          4 + Math.random() * 44,
+          10 - i * 14
+        );
+        const puffCount = 3;
+        for (let p = 0; p < puffCount; p++) {
+          const puff = new THREE.Mesh(cloudGeo, cloudMat);
+          puff.scale.set(5 + Math.random() * 4, 2 + Math.random() * 1.5, 4 + Math.random() * 3);
+          puff.position.set((p - 1) * 3.5, Math.random() * 1.2, 0);
+          cloud.add(puff);
+        }
+        this.group.add(cloud);
+        this.decorClouds.push({ mesh: cloud, baseX: cloud.position.x, phase: i * 0.7 });
+      }
+
+      // Build Platforms
+      for (let i = 0; i < courseDef.platforms.length; i++) {
+        const def = courseDef.platforms[i];
+        const plat = new FourWheel.physics.DynamicPlatform(def);
+        this.platforms.push(plat);
+
+        if (def.kind === 'wind') {
+          // Visual wind zone fans + air ribbons
+          const fanGroup = new THREE.Group();
+          fanGroup.position.set(
+            def.x - Math.sign(def.windForce[2] || def.windForce[0]) * 6,
+            def.y,
+            def.z - (def.windForce[2] ? Math.sign(def.windForce[2]) * 7 : 0)
+          );
+          const housing = new THREE.Mesh(
+            new THREE.TorusGeometry(2.0, 0.32, 10, 20),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.3 })
+          );
+          if (Math.abs(def.windForce[0]) > 0.1) housing.rotation.y = Math.PI / 2;
+          fanGroup.add(housing);
+
+          const blades = new THREE.Group();
+          const bladeMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
+          for (let b = 0; b < 4; b++) {
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.08), bladeMat);
+            blade.rotation.z = (b * Math.PI) / 2;
+            blades.add(blade);
+          }
+          if (Math.abs(def.windForce[0]) > 0.1) blades.rotation.y = Math.PI / 2;
+          fanGroup.add(blades);
+          this.group.add(fanGroup);
+          this.windFans.push(blades);
+          continue;
+        }
+
+        const geo = new THREE.BoxGeometry(def.w, def.h, def.d);
+        let mat;
+        if (def.surface === 'boost') {
+          mat = new THREE.MeshStandardMaterial({
+            map: this.boostTex,
+            emissive: 0x0891b2,
+            emissiveIntensity: 0.32,
+            roughness: 0.35,
+          });
+        } else if (def.surface === 'conveyor') {
+          mat = new THREE.MeshStandardMaterial({
+            map: this.conveyorTex,
+            emissive: 0x9a3412,
+            emissiveIntensity: 0.22,
+            roughness: 0.5,
+          });
+        } else if (def.kind === 'blinking') {
+          mat = new THREE.MeshStandardMaterial({
+            color: def.color || 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.25,
+            transparent: true,
+            opacity: 0.92,
+            roughness: 0.2,
+          });
+        } else if (def.surface === 'finish') {
+          mat = new THREE.MeshStandardMaterial({
+            map: this.finishTex,
+            roughness: 0.45,
+          });
+        } else {
+          mat = new THREE.MeshStandardMaterial({
+            color: def.color || 0x334155,
+            roughness: def.surface === 'ice' ? 0.15 : 0.72,
+            metalness: def.surface === 'ice' ? 0.25 : 0.1,
+          });
+        }
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = this.enableShadow;
+        mesh.castShadow = this.enableShadow;
+        mesh.position.copy(plat.pos);
+        mesh.quaternion.copy(plat.quat);
+
+        if (def.trim) {
+          const trimMat = new THREE.MeshStandardMaterial({ color: def.trim, roughness: 0.4 });
+          const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.28, def.h + 0.12, def.d), trimMat);
+          trimL.position.x = -def.w * 0.5 + 0.14;
+          mesh.add(trimL);
+          const trimR = trimL.clone();
+          trimR.position.x = def.w * 0.5 - 0.14;
+          mesh.add(trimR);
+        }
+
+        if (def.surface === 'bounce') {
+          const springRim = new THREE.Mesh(
+            new THREE.BoxGeometry(def.w + 0.3, 0.25, def.d + 0.3),
+            new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xec4899, emissiveIntensity: 0.3 })
+          );
+          springRim.position.y = -0.15;
+          mesh.add(springRim);
+        }
+
+        if (def.surface === 'finish') {
+          this._decorateFinish(mesh, def);
+        }
+
+        plat.mesh = mesh;
+        this.group.add(mesh);
+      }
+
+      // Start Gate Arch
+      this._buildArch(0, 0.2, -7, 14, 0x38bdf8, 0xf97316);
+
+      // Corner turn markers (especially helpful on zig-zag courses like Neon Factory)
+      if (courseDef.id === 'factory') {
+        this._buildTurnArrow(0, 5.5, -39, -Math.PI / 2);
+        this._buildTurnArrow(38, 6.7, -36, 0);
+        this._buildTurnArrow(38, 21.3, -152, Math.PI / 2);
+        this._buildTurnArrow(-15, 22.7, -152, 0);
+      }
+
+      // Build Hazards
+      const hazardMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.2 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+
+      for (let i = 0; i < courseDef.hazards.length; i++) {
+        const def = courseDef.hazards[i];
+        const hz = new FourWheel.physics.HazardObstacle(def);
+        this.hazards.push(hz);
+
+        const group = new THREE.Group();
+        group.position.copy(hz.origin);
+
+        if (hz.kind === 'sweeper') {
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1.4, 14), poleMat);
+          group.add(hub);
+
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(hz.radius, hz.radius, hz.length, 14), hazardMat);
+          bar.rotation.z = Math.PI / 2;
+          bar.castShadow = this.enableShadow;
+          group.add(bar);
+
+          const tipGeo = new THREE.SphereGeometry(hz.radius * 1.15, 10, 10);
+          const tipL = new THREE.Mesh(tipGeo, stripeMat);
+          tipL.position.x = -hz.length * 0.5;
+          group.add(tipL);
+          const tipR = tipL.clone();
+          tipR.position.x = hz.length * 0.5;
+          group.add(tipR);
+        } else if (hz.kind === 'pendulum') {
+          const anchor = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), poleMat);
+          group.add(anchor);
+
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, hz.length, 10), poleMat);
+          rod.position.y = -hz.length * 0.5;
+          group.add(rod);
+
+          const head = new THREE.Mesh(new THREE.CylinderGeometry(hz.radius, hz.radius, 2.2, 14), hazardMat);
+          head.rotation.x = hz.axis === 'z' ? Math.PI / 2 : 0;
+          head.rotation.z = hz.axis === 'x' ? Math.PI / 2 : 0;
+          head.position.y = -hz.length;
+          head.castShadow = this.enableShadow;
+          group.add(head);
+
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(hz.radius * 0.72, hz.radius * 0.72, 2.35, 12), stripeMat);
+          cap.rotation.copy(head.rotation);
+          cap.position.copy(head.position);
+          group.add(cap);
+        }
+
+        hz.mesh = group;
+        this.group.add(group);
+      }
+
+      // Build Checkpoints
+      for (let i = 0; i < courseDef.checkpoints.length; i++) {
+        const cp = courseDef.checkpoints[i];
+        const cpObj = this._buildCheckpointMesh(cp, i + 1);
+        this.checkpoints.push(cpObj);
+      }
+
+      // Build Coins
+      const coinGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.18, 16);
+      const coinMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.25,
+        metalness: 0.7,
+        roughness: 0.25,
+      });
+      for (let i = 0; i < courseDef.coins.length; i++) {
+        const c = courseDef.coins[i];
+        const mesh = new THREE.Mesh(coinGeo, coinMat);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.position.set(c.x, c.y, c.z);
+        this.group.add(mesh);
+        this.coins.push({ mesh, pos: new THREE.Vector3(c.x, c.y, c.z), collected: false, phase: i * 0.6 });
+      }
+
+      // Build Mystery Item Crates
+      const crateGeo = new THREE.BoxGeometry(1.35, 1.35, 1.35);
+      const crateMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.4,
+        roughness: 0.25,
+        metalness: 0.3,
+      });
+      for (let i = 0; i < courseDef.itemCrates.length; i++) {
+        const cr = courseDef.itemCrates[i];
+        const mesh = new THREE.Mesh(crateGeo, crateMat);
+        mesh.position.set(cr.x, cr.y, cr.z);
+        this.group.add(mesh);
+        this.crates.push({
+          mesh,
+          pos: new THREE.Vector3(cr.x, cr.y, cr.z),
+          cooldown: 0,
+          phase: i * 0.9,
+        });
+      }
+    }
+
+    _buildArch(x, y, z, width, colorA, colorB) {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      const pillarMat = new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.4 });
+      const topMat = new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.35 });
+
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6, 0.9), pillarMat);
+      pL.position.set(-width * 0.5, 3, 0);
+      group.add(pL);
+      const pR = pL.clone();
+      pR.position.x = width * 0.5;
+      group.add(pR);
+
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(width + 1.2, 1.2, 1.0), topMat);
+      banner.position.set(0, 6.2, 0);
+      group.add(banner);
+      this.group.add(group);
+    }
+
+    _buildTurnArrow(x, y, z, yaw) {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      group.rotation.y = yaw;
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.45,
+        roughness: 0.3,
+      });
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 2.2), mat);
+      shaft.position.set(0, 1.8, 0.4);
+      group.add(shaft);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(1.0, 1.6, 4), mat);
+      tip.rotation.x = -Math.PI / 2;
+      tip.rotation.z = Math.PI / 4;
+      tip.position.set(0, 1.8, -1.2);
+      group.add(tip);
+      this.group.add(group);
+    }
+
+    _buildCheckpointMesh(cp, index) {
+      const group = new THREE.Group();
+      group.position.set(cp.x, cp.y - 0.1, cp.z);
+
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5 });
+      const flagMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+      });
+
+      const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 5, 10), poleMat);
+      poleL.position.set(-5.8, 2.5, 0);
+      group.add(poleL);
+
+      const poleR = poleL.clone();
+      poleR.position.x = 5.8;
+      group.add(poleR);
+
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.45, 0.45), flagMat);
+      strip.position.set(0, 4.8, 0);
+      group.add(strip);
+
+      this.group.add(group);
+      return {
+        index,
+        pos: new THREE.Vector3(cp.x, cp.y, cp.z),
+        yaw: cp.yaw || 0,
+        label: cp.label,
+        activated: false,
+        flagMat,
+      };
+    }
+
+    _decorateFinish(mesh, def) {
+      const postMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.2 });
+      const bannerMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.3,
+      });
+      const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 8.5, 12), postMat);
+      pL.position.set(-def.w * 0.42, 4.5, -2);
+      mesh.add(pL);
+      const pR = pL.clone();
+      pR.position.x = def.w * 0.42;
+      mesh.add(pR);
+
+      const top = new THREE.Mesh(new THREE.BoxGeometry(def.w * 0.9, 1.8, 1.1), bannerMat);
+      top.position.set(0, 8.8, -2);
+      mesh.add(top);
+    }
+
+    update(simTime, dt) {
+      for (let i = 0; i < this.platforms.length; i++) {
+        this.platforms[i].update(simTime, dt);
+      }
+      for (let i = 0; i < this.hazards.length; i++) {
+        this.hazards[i].update(simTime);
+      }
+      for (let i = 0; i < this.windFans.length; i++) {
+        this.windFans[i].rotation.z += 9 * dt;
+      }
+      for (let i = 0; i < this.decorClouds.length; i++) {
+        const c = this.decorClouds[i];
+        c.mesh.position.x = c.baseX + Math.sin(simTime * 0.15 + c.phase) * 3.5;
+      }
+      for (let i = 0; i < this.coins.length; i++) {
+        const coin = this.coins[i];
+        if (!coin.collected) {
+          coin.mesh.rotation.z = simTime * 2.8 + coin.phase;
+          coin.mesh.position.y = coin.pos.y + Math.sin(simTime * 3.2 + coin.phase) * 0.25;
+        }
+      }
+      for (let i = 0; i < this.crates.length; i++) {
+        const cr = this.crates[i];
+        if (cr.cooldown > 0) {
+          cr.cooldown -= dt;
+          cr.mesh.visible = cr.cooldown <= 0;
+        }
+        if (cr.mesh.visible) {
+          cr.mesh.rotation.y = simTime * 1.9 + cr.phase;
+          cr.mesh.rotation.x = Math.sin(simTime * 1.3 + cr.phase) * 0.25;
+          cr.mesh.position.y = cr.pos.y + Math.sin(simTime * 2.6 + cr.phase) * 0.22;
+        }
+      }
+      this.boostTex.offset.y -= 1.6 * dt;
+      this.conveyorTex.offset.y -= 1.2 * dt;
+    }
+  }
+
+  FourWheel.courses = {
+    getCourseList,
+    CourseWorld,
+  };
+})(window);

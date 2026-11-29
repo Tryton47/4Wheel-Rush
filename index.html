@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:title" content="4Wheel Rush 3D - Balap Rintangan Kursi Roda" />
+  <meta property="og:description" content="Game balap rintangan kursi roda 3D seru untuk HP dan PC dengan 4 lintasan, 8 kursi roda, Ghost Racing, dan Tantangan Harian!" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <title>4Wheel Rush 3D - Balap Rintangan Kursi Roda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Arena 3D 4Wheel Rush"></canvas>
+    <div id="speed-lines" class="speed-lines hidden" aria-hidden="true"></div>
+
+    <!-- Boot / Loading / Error Screen -->
+    <div id="boot-overlay" class="overlay active" role="status" aria-live="polite">
+      <div class="boot-card">
+        <div class="wheel-spinner" aria-hidden="true"></div>
+        <h1 class="brand-title">4WHEEL RUSH</h1>
+        <p id="boot-status">Memuat mesin 3D dan lintasan...</p>
+        <div id="boot-error" class="boot-error hidden">
+          <p>Gagal memuat Three.js dari CDN atau WebGL tidak tersedia di browser ini.</p>
+          <button id="btn-retry-boot" class="btn btn-primary" type="button">Coba Muat Ulang</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Menu -->
+    <main id="menu-screen" class="overlay hidden" aria-label="Menu Utama">
+      <div class="menu-shell">
+        <header class="menu-header">
+          <div class="brand-lockup">
+            <div class="brand-emblem" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="36" height="36" fill="none">
+                <circle cx="22" cy="30" r="12" stroke="currentColor" stroke-width="4.5" />
+                <circle cx="22" cy="30" r="3.5" fill="currentColor" />
+                <path d="M18 10h9l4 13h8" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="38" cy="35" r="4.5" stroke="currentColor" stroke-width="3.5" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="brand-title">4WHEEL RUSH</h1>
+              <p class="brand-sub">Balapan rintangan kursi roda 3D untuk HP &amp; PC</p>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <div class="coin-pill" title="Total Koin">
+              <span class="coin-dot" aria-hidden="true"></span>
+              <span id="menu-coins">0</span>
+            </div>
+            <button id="btn-mute-menu" class="icon-btn" type="button" aria-label="Suara Hidup atau Mati" title="Suara">
+              <span class="sound-label">SFX: ON</span>
+            </button>
+          </div>
+        </header>
+
+        <section class="menu-grid">
+          <div class="panel course-panel">
+            <div class="panel-head">
+              <h2>Pilih Lintasan</h2>
+              <div class="mode-switch" role="group" aria-label="Mode Permainan">
+                <button class="mode-btn active" data-mode="race" type="button">Balap vs Bot</button>
+                <button class="mode-btn" data-mode="hardcore" type="button">Hardcore Climb</button>
+              </div>
+            </div>
+            <p id="mode-desc" class="mode-desc">
+              Lawan 5 pembalap AI ke puncak dengan checkpoint dan item Granat Kejut.
+            </p>
+            <div id="course-list" class="course-list" role="radiogroup" aria-label="Daftar Lintasan"></div>
+          </div>
+
+          <aside class="panel action-panel">
+            <div class="selected-preview">
+              <span class="preview-label">Kursi Roda Aktif</span>
+              <strong id="menu-rig-name">Classic Steel</strong>
+              <div class="rig-stats-mini">
+                <div><span>Kecepatan</span><div class="bar"><i id="stat-speed"></i></div></div>
+                <div><span>Kendali</span><div class="bar"><i id="stat-handling"></i></div></div>
+                <div><span>Lompat &amp; Boost</span><div class="bar"><i id="stat-boost"></i></div></div>
+              </div>
+            </div>
+
+            <button id="btn-play" class="btn btn-primary btn-xl" type="button">
+              MULAI BALAPAN
+            </button>
+
+            <button id="btn-daily" class="btn btn-daily" type="button">
+              Tantangan Harian (+60 Koin)
+            </button>
+
+            <div class="secondary-actions">
+              <button id="btn-garage" class="btn btn-secondary" type="button">Garasi &amp; Warna</button>
+              <button id="btn-achievements" class="btn btn-secondary" type="button">Misi &amp; Lencana</button>
+              <button id="btn-leaderboard" class="btn btn-secondary" type="button">Papan Skor</button>
+              <button id="btn-controls" class="btn btn-secondary" type="button">Kontrol &amp; Opsi</button>
+            </div>
+
+            <p class="control-tip" id="device-hint">
+              PC: WASD / Panah + Spasi (Lompat) + Shift (Wheelie Boost) + E/Klik (Item)
+            </p>
+          </aside>
+        </section>
+      </div>
+    </main>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hud hidden" aria-live="off">
+      <div class="hud-top">
+        <div class="hud-card hud-rank">
+          <span id="hud-primary-label" class="hud-label">POSISI</span>
+          <strong id="hud-primary-val" class="hud-value">1 / 6</strong>
+          <div class="progress-track" aria-label="Progres ke puncak">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="hud-center-wrap">
+          <div class="hud-card hud-timer">
+            <span class="hud-label" id="hud-course-tag">SKYWARD PLAZA</span>
+            <strong id="hud-timer-val" class="hud-value">00:00.0</strong>
+          </div>
+          <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="coin-pill compact">
+            <span class="coin-dot" aria-hidden="true"></span>
+            <span id="hud-coins">0</span>
+          </div>
+          <button id="btn-respawn" class="hud-icon-btn" type="button" title="Ulang Checkpoint (R)" aria-label="Respawn ke checkpoint">↺</button>
+          <button id="btn-mute-hud" class="hud-icon-btn" type="button" title="Suara" aria-label="Bisukan atau nyalakan suara">🔊</button>
+          <button id="btn-pause" class="hud-icon-btn" type="button" title="Jeda (Esc)" aria-label="Jeda permainan">⏸</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="meter-card">
+          <div class="meter-row">
+            <span class="meter-title">TURBO / WHEELIE</span>
+            <span id="hud-speed" class="speed-readout">0 km/h</span>
+          </div>
+          <div class="boost-bar">
+            <div id="hud-boost-fill" class="boost-fill"></div>
+          </div>
+        </div>
+
+        <button id="hud-gadget-slot" class="gadget-slot empty" type="button" title="Item (Klik / F / E)" aria-label="Slot Item">
+          <span class="gadget-tag">ITEM</span>
+          <strong id="hud-gadget-name">Kosong</strong>
+        </button>
+      </div>
+    </div>
+
+    <!-- Countdown -->
+    <div id="countdown-overlay" class="countdown hidden" aria-live="assertive">
+      <span id="countdown-text">3</span>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Kontrol Sentuh">
+      <div id="joystick-zone" class="joystick-zone">
+        <div id="joystick-base" class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="touch-actions">
+        <button id="btn-touch-gadget" class="touch-btn touch-gadget disabled" type="button">
+          <span>ITEM</span>
+        </button>
+        <button id="btn-touch-boost" class="touch-btn touch-boost" type="button">
+          <span>BOOST</span>
+        </button>
+        <button id="btn-touch-jump" class="touch-btn touch-jump" type="button">
+          <span>LOMPAT</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Garage Modal -->
+    <div id="garage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-head">
+          <div>
+            <h2 id="garage-title">Garasi Kursi Roda</h2>
+            <p class="modal-sub">Buka kursi roda baru pakai koin hasil balapan.</p>
+          </div>
+          <div class="modal-head-right">
+            <div class="coin-pill">
+              <span class="coin-dot" aria-hidden="true"></span>
+              <span id="garage-coins">0</span>
+            </div>
+            <button id="btn-close-garage" class="close-btn" type="button" aria-label="Tutup Garasi">✕</button>
+          </div>
+        </div>
+
+        <div class="color-picker-row">
+          <span>Warna Pembalap:</span>
+          <div id="driver-colors" class="swatch-list" role="radiogroup" aria-label="Warna Pembalap"></div>
+        </div>
+
+        <div class="color-picker-row">
+          <span>Topi / Aksesori:</span>
+          <div id="driver-hats" class="hat-list" role="radiogroup" aria-label="Topi Pembalap"></div>
+        </div>
+
+        <div id="rig-grid" class="rig-grid"></div>
+      </div>
+    </div>
+
+    <!-- Achievements Modal -->
+    <div id="achievements-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="achievements-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-head">
+          <div>
+            <h2 id="achievements-title">Misi &amp; Lencana</h2>
+            <p class="modal-sub">Selesaikan misi untuk mendapatkan bonus koin.</p>
+          </div>
+          <button id="btn-close-achievements" class="close-btn" type="button" aria-label="Tutup Misi">✕</button>
+        </div>
+        <div id="achievements-grid" class="achievements-grid"></div>
+      </div>
+    </div>
+
+    <!-- Global Leaderboard Modal -->
+    <div id="leaderboard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2 id="leaderboard-title">Papan Skor Global</h2>
+            <p id="lb-subtitle" class="modal-sub">Top 15 rekor tercepat di lintasan aktif.</p>
+          </div>
+          <button id="btn-close-leaderboard" class="close-btn" type="button" aria-label="Tutup Papan Skor">✕</button>
+        </div>
+        <div class="lb-name-row">
+          <label for="input-player-name">Nama Pembalap:</label>
+          <input id="input-player-name" type="text" maxlength="18" placeholder="Pembalap" />
+        </div>
+        <div id="leaderboard-list" class="leaderboard-list"></div>
+      </div>
+    </div>
+
+    <!-- Controls & Options Modal -->
+    <div id="controls-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="controls-title">Kontrol &amp; Pengaturan</h2>
+          <button id="btn-close-controls" class="close-btn" type="button" aria-label="Tutup Pengaturan">✕</button>
+        </div>
+
+        <div class="controls-columns">
+          <div class="control-box">
+            <h3>PC (Keyboard &amp; Mouse)</h3>
+            <ul>
+              <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / Panah: Kemudi &amp; Gas</li>
+              <li><kbd>Spasi</kbd>: Lompat (juga bisa di tepi tanjakan)</li>
+              <li><kbd>Shift</kbd>: Boost &amp; Wheelie (isi energi dari koin &amp; lompatan)</li>
+              <li><kbd>E</kbd> / <kbd>F</kbd> / Klik Kiri: Lempar Item</li>
+              <li><kbd>R</kbd>: Ulang di Checkpoint</li>
+              <li>Seret Mouse di layar: Intip sudut kamera</li>
+            </ul>
+          </div>
+          <div class="control-box">
+            <h3>HP / Tablet (Layar Sentuh)</h3>
+            <ul>
+              <li><strong>Jempol Kiri:</strong> Geser joystick untuk gas, rem, &amp; belok</li>
+              <li><strong>LOMPAT:</strong> Ketuk untuk lompat melewati rintangan</li>
+              <li><strong>BOOST:</strong> Tahan untuk ngebut &amp; wheelie di udara</li>
+              <li><strong>ITEM:</strong> Ketuk saat membawa Granat Kejut / Roket</li>
+              <li><strong>Geser area tengah:</strong> Putar kamera ringan</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="option-row">
+          <label for="select-touch-mode">Tampilan Kontrol Sentuh:</label>
+          <select id="select-touch-mode">
+            <option value="auto">Otomatis (HP/Tablet saja)</option>
+            <option value="on">Selalu Tampilkan</option>
+            <option value="off">Sembunyikan</option>
+          </select>
+        </div>
+
+        <div class="option-row">
+          <label for="select-quality">Kualitas Grafis 3D:</label>
+          <select id="select-quality">
+            <option value="high">Tinggi (Bayangan &amp; Partikel Penuh)</option>
+            <option value="balanced">Seimbang (Rekomendasi HP)</option>
+          </select>
+        </div>
+
+        <div class="option-row">
+          <label for="select-music">Musik Latar (Synth Arcade):</label>
+          <select id="select-music">
+            <option value="on">Nyala</option>
+            <option value="off">Mati</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-card modal-narrow">
+        <h2 id="pause-title">Permainan Dijeda</h2>
+        <div class="stack-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button">Lanjut Balapan</button>
+          <button id="btn-pause-respawn" class="btn btn-secondary" type="button">Kembali ke Checkpoint</button>
+          <button id="btn-restart" class="btn btn-secondary" type="button">Ulang dari Start</button>
+          <button id="btn-pause-options" class="btn btn-secondary" type="button">Kontrol &amp; Grafis</button>
+          <button id="btn-quit" class="btn btn-danger" type="button">Kembali ke Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finish Modal -->
+    <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="modal-card modal-narrow result-card">
+        <span id="result-badge" class="result-badge">FINISH!</span>
+        <h2 id="result-title">JUARA 1!</h2>
+        <p id="result-subtitle" class="result-sub">Kamu menaklukkan puncak lintasan.</p>
+
+        <div class="result-stats">
+          <div class="stat-box">
+            <span>Waktu</span>
+            <strong id="result-time">00:00.0</strong>
+          </div>
+          <div class="stat-box">
+            <span>Rekor Terbaik</span>
+            <strong id="result-best">00:00.0</strong>
+          </div>
+          <div class="stat-box">
+            <span>Koin Didapat</span>
+            <strong id="result-coins">+0</strong>
+          </div>
+        </div>
+
+        <div class="stack-actions">
+          <button id="btn-next-course" class="btn btn-primary" type="button">Lintasan Berikutnya</button>
+          <button id="btn-share-result" class="btn btn-secondary" type="button">Salin Hasil Balapan</button>
+          <button id="btn-play-again" class="btn btn-secondary" type="button">Main Lagi</button>
+          <button id="btn-result-garage" class="btn btn-secondary" type="button">Buka Garasi</button>
+          <button id="btn-result-menu" class="btn btn-ghost" type="button">Menu Utama</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js UMD r147 works smoothly on both http(s) and direct file:// opening -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/physics.js"></script>
+  <script defer src="js/wheelchair.js"></script>
+  <script defer src="js/courses.js"></script>
+  <script defer src="js/ghost.js"></script>
+  <script defer src="js/game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
