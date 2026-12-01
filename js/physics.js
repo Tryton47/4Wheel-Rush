@@ -64,9 +64,9 @@
 
       // Wind zone vector
       this.windForce = def.windForce ? new THREE.Vector3(def.windForce[0], def.windForce[1], def.windForce[2]) : null;
-      this.bounceVel = def.bounceVel || 20;
-      this.boostForce = def.boostForce || 28;
-      this.conveyorSpeed = def.conveyorSpeed || 11;
+      this.bounceVel = def.bounceVel || 19;
+      this.boostForce = def.boostForce || 21;
+      this.conveyorSpeed = def.conveyorSpeed || 8.5;
       this.blinkPeriod = def.blinkPeriod || 3.6;
       this.blinkOffset = def.blinkOffset || 0;
       this.active = true;
