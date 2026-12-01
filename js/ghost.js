@@ -59,6 +59,7 @@
       this.frames = ghostData && Array.isArray(ghostData.frames) ? ghostData.frames : [];
       this.mesh = null;
       this.cursor = 0;
+      this.currentPos = new THREE.Vector3();
 
       if (this.frames.length >= 2 && FourWheel.wheelchair) {
         this.mesh = new FourWheel.wheelchair.WheelchairMesh(ghostData.rig || 'classic', 0x38bdf8, false);
@@ -75,6 +76,7 @@
           }
         });
         if (this.mesh.blobShadow) this.mesh.blobShadow.visible = false;
+        if (this.mesh.auraRing) this.mesh.auraRing.visible = false;
         scene.add(this.mesh.root);
       }
     }
@@ -97,6 +99,14 @@
 
       this.mesh.root.position.set(x, y, z);
       this.mesh.root.rotation.y = yaw;
+      this.currentPos.set(x, y, z);
+    }
+
+    getGapMeters(playerPos, finishCenter) {
+      if (!this.mesh || this.frames.length < 2 || !finishCenter) return null;
+      const gDist = Math.hypot(finishCenter.x - this.currentPos.x, finishCenter.z - this.currentPos.z);
+      const pDist = Math.hypot(finishCenter.x - playerPos.x, finishCenter.z - playerPos.z);
+      return Math.round((gDist - pDist) * 10) / 10;
     }
 
     dispose() {
