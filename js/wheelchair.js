@@ -146,7 +146,7 @@
     return geo;
   }
 
-  function createWheel(radius, tireColor, rimColor, camberAngle) {
+  function createWheel(radius, tireColor, rimColor, camberAngle, glowRim) {
     const holder = new THREE.Group();
     holder.rotation.z = camberAngle || 0;
 
@@ -160,24 +160,30 @@
     tire.castShadow = true;
     spinGroup.add(tire);
 
-    const rimGeo = new THREE.TorusGeometry(radius * 0.72, 0.032, 8, 18);
-    const rimMat = new THREE.MeshStandardMaterial({ color: rimColor, roughness: 0.35, metalness: 0.65 });
+    const rimGeo = new THREE.TorusGeometry(radius * 0.78, 0.028, 10, 22);
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: rimColor,
+      emissive: glowRim ? rimColor : 0x000000,
+      emissiveIntensity: glowRim ? 0.35 : 0,
+      roughness: 0.25,
+      metalness: 0.72,
+    });
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.rotation.y = Math.PI / 2;
     spinGroup.add(rim);
 
-    // Hub + 4 spokes so spin is super legible visually
+    // Hub + 6 sleek radial spokes + outer push handrim
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.14, 10),
+      new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12),
       rimMat
     );
     hub.rotation.z = Math.PI / 2;
     spinGroup.add(hub);
 
-    const spokeGeo = new THREE.CylinderGeometry(0.022, 0.022, radius * 1.78, 10);
-    for (let i = 0; i < 3; i++) {
+    const spokeGeo = new THREE.CylinderGeometry(0.018, 0.018, radius * 1.78, 8);
+    for (let i = 0; i < 6; i++) {
       const spoke = new THREE.Mesh(spokeGeo, rimMat);
-      spoke.rotation.x = (i * Math.PI) / 3;
+      spoke.rotation.x = (i * Math.PI) / 6;
       spinGroup.add(spoke);
     }
 
@@ -215,6 +221,20 @@
       this.blobShadow.position.y = 0.03;
       this.root.add(this.blobShadow);
 
+      // Smooth underglow halo ring beneath chassis
+      const auraGeo = new THREE.RingGeometry(0.88, 1.12, 24);
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: getRigDef(this.rigId).accentColor,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      this.auraRing = new THREE.Mesh(auraGeo, auraMat);
+      this.auraRing.rotation.x = -Math.PI / 2;
+      this.auraRing.position.y = 0.04;
+      this.root.add(this.auraRing);
+
       this._buildModel();
     }
 
@@ -228,6 +248,9 @@
         this.chassis.remove(this.chassis.children[0]);
       }
       this.flames = [];
+      if (this.auraRing && this.auraRing.material) {
+        this.auraRing.material.color.setHex(getRigDef(this.rigId).accentColor);
+      }
       this._buildModel();
     }
 
@@ -287,6 +310,16 @@
       backAccent.rotation.x = 0.14;
       this.chassis.add(backAccent);
 
+      // Iconic 4Wheel-Challenge Rear Push Handles (L & R)
+      const gripMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+      const handleGeo = createCapsule(0.036, 0.28);
+      [-backWidth * 0.42, backWidth * 0.42].forEach((hx) => {
+        const handle = new THREE.Mesh(handleGeo, gripMat);
+        handle.rotation.x = Math.PI / 2 + 0.25;
+        handle.position.set(hx, 0.68 + backHeight + 0.03, 0.56);
+        this.chassis.add(handle);
+      });
+
       // Smooth Capsule Armrests
       const armGeo = createCapsule(0.048, 0.66);
       const armL = new THREE.Mesh(armGeo, accentMat);
@@ -300,12 +333,13 @@
       // Rear Main Wheels
       const camber = this.rigId === 'sport' ? 0.14 : 0.05;
       const rearRimColor = this.rigId === 'gold' ? 0xfef08a : rig.accentColor;
-      const leftRear = createWheel(0.54, 0x111827, rearRimColor, camber);
+      const hasLedRim = ['gamer', 'cyber', 'neon', 'rocket', 'gold'].includes(this.rigId);
+      const leftRear = createWheel(0.54, 0x111827, rearRimColor, camber, hasLedRim);
       leftRear.holder.position.set(-0.56, 0.54, 0.2);
       this.chassis.add(leftRear.holder);
       this.leftWheel = leftRear.spinGroup;
 
-      const rightRear = createWheel(0.54, 0x111827, rearRimColor, -camber);
+      const rightRear = createWheel(0.54, 0x111827, rearRimColor, -camber, hasLedRim);
       rightRear.holder.position.set(0.56, 0.54, 0.2);
       this.chassis.add(rightRear.holder);
       this.rightWheel = rightRear.spinGroup;
@@ -348,23 +382,31 @@
         this.flames.push(flame);
       }
 
-      // Stylized Driver Character
+      // Stylized 4Wheel-Challenge Toy Driver Character
       this.driverGroup = new THREE.Group();
       this.driverGroup.position.set(0, 0.72, 0.08);
       this.chassis.add(this.driverGroup);
 
-      const suitMat = new THREE.MeshStandardMaterial({ color: this.driverColor, roughness: 0.5 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const suitMat = new THREE.MeshStandardMaterial({ color: this.driverColor, roughness: 0.42 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.55 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4c7a1, roughness: 0.45 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
 
-      // Legs (smooth rounded capsules)
-      const legGeo = createCapsule(0.095, 0.54);
-      const legL = new THREE.Mesh(legGeo, darkMat);
-      legL.rotation.x = Math.PI / 2;
-      legL.position.set(-0.18, 0.08, -0.26);
-      this.driverGroup.add(legL);
-      const legR = legL.clone();
-      legR.position.x = 0.18;
-      this.driverGroup.add(legR);
+      // Legs (blue denim + white rounded sneakers)
+      const legGeo = createCapsule(0.095, 0.52);
+      const shoeGeo = new THREE.SphereGeometry(0.115, 14, 12);
+      [-0.18, 0.18].forEach((lx) => {
+        const leg = new THREE.Mesh(legGeo, pantsMat);
+        leg.rotation.x = Math.PI / 2;
+        leg.position.set(lx, 0.08, -0.25);
+        this.driverGroup.add(leg);
+
+        const shoe = new THREE.Mesh(shoeGeo, shoeMat);
+        shoe.scale.set(0.95, 0.85, 1.35);
+        shoe.position.set(lx, 0.06, -0.52);
+        this.driverGroup.add(shoe);
+      });
 
       // Upper body pivot so torso leans dynamically
       this.torsoPivot = new THREE.Group();
@@ -377,24 +419,29 @@
       torso.castShadow = this.enableShadow;
       this.torsoPivot.add(torso);
 
-      // Helmet + Smooth Curved Visor + Capsule Crest
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), suitMat);
+      // Cute Rounded Toy Head, Eyes, Sunglasses/Beanie
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), skinMat);
       head.position.set(0, 0.72, -0.02);
       head.castShadow = this.enableShadow;
       this.torsoPivot.add(head);
 
-      const visor = new THREE.Mesh(createCapsule(0.072, 0.34), darkMat);
-      visor.rotation.z = Math.PI / 2;
-      visor.position.set(0, 0.72, -0.17);
-      this.torsoPivot.add(visor);
+      const eyeGeo = new THREE.SphereGeometry(0.032, 10, 8);
+      [-0.08, 0.08].forEach((ex) => {
+        const eye = new THREE.Mesh(eyeGeo, darkMat);
+        eye.position.set(ex, 0.74, -0.22);
+        this.torsoPivot.add(eye);
+      });
 
-      const stripe = new THREE.Mesh(createCapsule(0.048, 0.32), accentMat);
-      stripe.rotation.x = Math.PI / 2;
-      stripe.position.set(0, 0.91, -0.02);
-      this.torsoPivot.add(stripe);
-
-      // Optional Rounded Hat / Accessory
-      if (this.hatId === 'crown') {
+      if (this.hatId === 'none') {
+        const beanieMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+        const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.238, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), beanieMat);
+        beanie.position.set(0, 0.75, -0.02);
+        this.torsoPivot.add(beanie);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.036, 10, 22), beanieMat);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.set(0, 0.78, -0.02);
+        this.torsoPivot.add(cuff);
+      } else if (this.hatId === 'crown') {
         const crownMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.22 });
         const base = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 22), crownMat);
         base.rotation.x = Math.PI / 2;
@@ -427,16 +474,23 @@
         this.torsoPivot.add(brim);
       }
 
-      // Smooth Capsule Arms
-      const armDriverGeo = createCapsule(0.075, 0.45);
+      // Smooth Capsule Arms with Toy Hands
+      const armDriverGeo = createCapsule(0.075, 0.42);
+      const handGeo = new THREE.SphereGeometry(0.082, 12, 10);
       this.leftArm = new THREE.Mesh(armDriverGeo, suitMat);
       this.leftArm.position.set(-0.32, 0.34, -0.08);
       this.leftArm.rotation.x = 0.72;
+      const handL = new THREE.Mesh(handGeo, skinMat);
+      handL.position.set(0, -0.22, 0);
+      this.leftArm.add(handL);
       this.torsoPivot.add(this.leftArm);
 
       this.rightArm = new THREE.Mesh(armDriverGeo, suitMat);
       this.rightArm.position.set(0.32, 0.34, -0.08);
       this.rightArm.rotation.x = 0.72;
+      const handR = new THREE.Mesh(handGeo, skinMat);
+      handR.position.set(0, -0.22, 0);
+      this.rightArm.add(handR);
       this.torsoPivot.add(this.rightArm);
     }
 
@@ -501,12 +555,19 @@
         }
       }
 
-      // Blob shadow visibility & scale when jumping
+      // Blob shadow & underglow aura visibility & scale
       this.blobShadow.visible = phys.respawnTimer <= 0;
       const heightFade = phys.grounded ? 1 : 0.45;
       this.blobShadow.material.opacity = 0.32 * heightFade;
       const s = phys.grounded ? 1 : 0.82;
       this.blobShadow.scale.set(s, s, 1);
+
+      if (this.auraRing) {
+        this.auraRing.visible = phys.respawnTimer <= 0;
+        const pulse = showFlame ? 1.16 + Math.sin(simTime * 22) * 0.08 : 0.96 + Math.sin(simTime * 4) * 0.04;
+        this.auraRing.scale.set(pulse, pulse, 1);
+        this.auraRing.material.opacity = (showFlame ? 0.65 : 0.24) * heightFade;
+      }
     }
   }
 
