@@ -142,7 +142,7 @@
 
   class HazardObstacle {
     constructor(def) {
-      this.kind = def.kind; // 'sweeper' | 'pendulum'
+      this.kind = def.kind; // 'sweeper' | 'pendulum' | 'bumper'
       this.origin = new THREE.Vector3(def.x || 0, def.y || 0, def.z || 0);
       this.length = def.length || 7;
       this.radius = def.radius || 0.55;
@@ -151,17 +151,35 @@
       this.maxAngle = def.maxAngle || 0.95; // pendulum swing amplitude
       this.axis = def.axis || 'z'; // pendulum swing plane
       this.knockPower = def.knockPower || 15;
+      this.bounceY = def.bounceY || 7.5;
+      this.moveAmp = def.moveAmp ? new THREE.Vector3(def.moveAmp[0], def.moveAmp[1], def.moveAmp[2]) : null;
+      this.color = def.color || 0xec4899;
 
       this.angle = 0;
       this.angVel = 0;
-      this.headPos = new THREE.Vector3();
+      this.headPos = this.origin.clone();
       this.segA = new THREE.Vector3();
       this.segB = new THREE.Vector3();
       this.mesh = null;
     }
 
     update(simTime) {
-      if (this.kind === 'sweeper') {
+      if (this.kind === 'bumper') {
+        if (this.moveAmp) {
+          const s = Math.sin(simTime * this.speed + this.phase);
+          this.headPos.set(
+            this.origin.x + this.moveAmp.x * s,
+            this.origin.y + this.moveAmp.y * s,
+            this.origin.z + this.moveAmp.z * s
+          );
+        } else {
+          this.headPos.copy(this.origin);
+        }
+        if (this.mesh) {
+          this.mesh.position.copy(this.headPos);
+          this.mesh.rotation.y = simTime * 1.4 + this.phase;
+        }
+      } else if (this.kind === 'sweeper') {
         this.angle = simTime * this.speed + this.phase;
         this.angVel = this.speed;
         const dx = Math.cos(this.angle) * (this.length * 0.5);
@@ -648,6 +666,26 @@
               this.tumbleTimer = 0.72;
               this.knockCooldown = 0.65;
               if (this.onEvent) this.onEvent('hit');
+              break;
+            }
+          } else if (h.kind === 'bumper') {
+            const hitRad = this.radius + h.radius;
+            if (sphereCenter.distanceToSquared(h.headPos) < hitRad * hitRad) {
+              TEMP_DELTA.subVectors(sphereCenter, h.headPos);
+              TEMP_DELTA.y = 0;
+              if (TEMP_DELTA.lengthSq() < 1e-4) TEMP_DELTA.set(1, 0, 0);
+              TEMP_DELTA.normalize();
+
+              const pushOut = hitRad - Math.sqrt(Math.max(1e-5, sphereCenter.distanceToSquared(h.headPos)));
+              this.pos.x += TEMP_DELTA.x * pushOut;
+              this.pos.z += TEMP_DELTA.z * pushOut;
+              this.vel.x = TEMP_DELTA.x * h.knockPower;
+              this.vel.z = TEMP_DELTA.z * h.knockPower;
+              this.vel.y = Math.max(this.vel.y, h.bounceY || 7.5);
+              this.grounded = false;
+              this.squash = 1.28;
+              this.knockCooldown = 0.25;
+              if (this.onEvent) this.onEvent('bumper');
               break;
             }
           }
