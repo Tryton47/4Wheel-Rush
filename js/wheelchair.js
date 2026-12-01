@@ -11,7 +11,7 @@
       cost: 0,
       frameColor: 0xe2e8f0,
       accentColor: 0x38bdf8,
-      stats: { topSpeed: 22.5, accel: 35, turnRate: 2.85, jumpVel: 12.8, boostMult: 1.38, boostDrain: 30 },
+      stats: { topSpeed: 14.5, accel: 26, turnRate: 2.65, jumpVel: 12.6, boostMult: 1.3, boostDrain: 28 },
       bars: { speed: 68, handling: 76, boost: 65 },
     },
     {
@@ -21,7 +21,7 @@
       cost: 120,
       frameColor: 0x1e293b,
       accentColor: 0x22c55e,
-      stats: { topSpeed: 24.2, accel: 40, turnRate: 3.15, jumpVel: 13.1, boostMult: 1.42, boostDrain: 28 },
+      stats: { topSpeed: 15.5, accel: 30, turnRate: 2.9, jumpVel: 12.9, boostMult: 1.33, boostDrain: 26 },
       bars: { speed: 82, handling: 92, boost: 74 },
     },
     {
@@ -31,7 +31,7 @@
       cost: 260,
       frameColor: 0x0f172a,
       accentColor: 0xec4899,
-      stats: { topSpeed: 24.8, accel: 38, turnRate: 2.95, jumpVel: 13.4, boostMult: 1.46, boostDrain: 22 },
+      stats: { topSpeed: 16.0, accel: 29, turnRate: 2.75, jumpVel: 13.1, boostMult: 1.35, boostDrain: 21 },
       bars: { speed: 85, handling: 82, boost: 90 },
     },
     {
@@ -41,7 +41,7 @@
       cost: 450,
       frameColor: 0xf97316,
       accentColor: 0xfacc15,
-      stats: { topSpeed: 25.8, accel: 42, turnRate: 2.8, jumpVel: 14.2, boostMult: 1.52, boostDrain: 26 },
+      stats: { topSpeed: 16.6, accel: 32, turnRate: 2.65, jumpVel: 13.6, boostMult: 1.38, boostDrain: 24 },
       bars: { speed: 94, handling: 75, boost: 96 },
     },
     {
@@ -51,7 +51,7 @@
       cost: 750,
       frameColor: 0xfbbf24,
       accentColor: 0xffffff,
-      stats: { topSpeed: 26.5, accel: 44, turnRate: 3.1, jumpVel: 14.4, boostMult: 1.54, boostDrain: 21 },
+      stats: { topSpeed: 17.2, accel: 34, turnRate: 2.85, jumpVel: 13.8, boostMult: 1.4, boostDrain: 20 },
       bars: { speed: 98, handling: 90, boost: 98 },
     },
     {
@@ -61,7 +61,7 @@
       cost: 350,
       frameColor: 0x0f172a,
       accentColor: 0x06b6d4,
-      stats: { topSpeed: 25.0, accel: 41, turnRate: 3.2, jumpVel: 13.8, boostMult: 1.48, boostDrain: 24 },
+      stats: { topSpeed: 16.2, accel: 31, turnRate: 2.95, jumpVel: 13.4, boostMult: 1.36, boostDrain: 23 },
       bars: { speed: 88, handling: 94, boost: 86 },
     },
     {
@@ -71,7 +71,7 @@
       cost: 550,
       frameColor: 0x3f6212,
       accentColor: 0xfacc15,
-      stats: { topSpeed: 24.4, accel: 45, turnRate: 2.75, jumpVel: 13.9, boostMult: 1.5, boostDrain: 20 },
+      stats: { topSpeed: 15.8, accel: 34, turnRate: 2.6, jumpVel: 13.5, boostMult: 1.37, boostDrain: 19 },
       bars: { speed: 84, handling: 78, boost: 92 },
     },
     {
@@ -81,7 +81,7 @@
       cost: 650,
       frameColor: 0x311042,
       accentColor: 0xd946ef,
-      stats: { topSpeed: 26.2, accel: 43, turnRate: 3.35, jumpVel: 13.7, boostMult: 1.52, boostDrain: 23 },
+      stats: { topSpeed: 17.0, accel: 33, turnRate: 3.05, jumpVel: 13.4, boostMult: 1.39, boostDrain: 22 },
       bars: { speed: 95, handling: 98, boost: 88 },
     },
   ];
@@ -104,6 +104,46 @@
 
   function getRigDef(id) {
     return RIG_CATALOG.find((r) => r.id === id) || RIG_CATALOG[0];
+  }
+
+  function createCapsule(radius, totalLen) {
+    const bodyLen = Math.max(0.01, totalLen - radius * 2);
+    if (THREE.CapsuleGeometry) {
+      return new THREE.CapsuleGeometry(radius, bodyLen, 6, 14);
+    }
+    return new THREE.CylinderGeometry(radius, radius, totalLen, 14);
+  }
+
+  function createSmoothBox(w, h, d, radius, bevel) {
+    const b = Math.min(bevel || 0.05, h * 0.35, w * 0.2, d * 0.2);
+    const iw = Math.max(0.02, w - 2 * b);
+    const id = Math.max(0.02, d - 2 * b);
+    const r = Math.min(radius || 0.16, iw * 0.42, id * 0.42);
+    const hw = iw * 0.5;
+    const hd = id * 0.5;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hd);
+    shape.lineTo(hw - r, -hd);
+    shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    shape.lineTo(hw, hd - r);
+    shape.quadraticCurveTo(hw, hd, hw - r, hd);
+    shape.lineTo(-hw + r, hd);
+    shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    shape.lineTo(-hw, -hd + r);
+    shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.01, h - 2 * b),
+      bevelEnabled: true,
+      bevelSegments: 3,
+      steps: 1,
+      bevelSize: b,
+      bevelThickness: b,
+      curveSegments: 8,
+    });
+    geo.center();
+    geo.rotateX(-Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
   }
 
   function createWheel(radius, tireColor, rimColor, camberAngle) {
@@ -134,7 +174,7 @@
     hub.rotation.z = Math.PI / 2;
     spinGroup.add(hub);
 
-    const spokeGeo = new THREE.BoxGeometry(0.035, radius * 1.8, 0.035);
+    const spokeGeo = new THREE.CylinderGeometry(0.022, 0.022, radius * 1.78, 10);
     for (let i = 0; i < 3; i++) {
       const spoke = new THREE.Mesh(spokeGeo, rimMat);
       spoke.rotation.x = (i * Math.PI) / 3;
@@ -210,13 +250,15 @@
       });
       const cushionMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
 
-      // Seat & Base Frame
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.84), cushionMat);
+      // Seat & Smooth Tubular Base Frame
+      const seat = new THREE.Mesh(createSmoothBox(0.84, 0.14, 0.84, 0.2, 0.05), cushionMat);
       seat.position.set(0, 0.66, 0.02);
       seat.castShadow = this.enableShadow;
       this.chassis.add(seat);
 
-      const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.05), frameMat);
+      const frameGeo = createCapsule(0.052, 1.08);
+      const frameLeft = new THREE.Mesh(frameGeo, frameMat);
+      frameLeft.rotation.x = Math.PI / 2;
       frameLeft.position.set(-0.42, 0.56, -0.02);
       this.chassis.add(frameLeft);
 
@@ -224,32 +266,31 @@
       frameRight.position.x = 0.42;
       this.chassis.add(frameRight);
 
-      // Footrest
-      const footrest = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.34), frameMat);
+      // Rounded Footrest
+      const footrest = new THREE.Mesh(createSmoothBox(0.68, 0.08, 0.34, 0.12, 0.03), frameMat);
       footrest.position.set(0, 0.28, -0.58);
       footrest.rotation.x = 0.16;
       this.chassis.add(footrest);
 
-      // Backrest (tall winged gaming seat if 'gamer', sleek racing bar otherwise)
+      // Plush Rounded Backrest
       const backHeight = this.rigId === 'gamer' ? 0.96 : 0.72;
       const backWidth = this.rigId === 'gamer' ? 0.86 : 0.78;
-      const backrest = new THREE.Mesh(new THREE.BoxGeometry(backWidth, backHeight, 0.11), cushionMat);
+      const backrest = new THREE.Mesh(createSmoothBox(backWidth, backHeight, 0.13, 0.22, 0.05), cushionMat);
       backrest.position.set(0, 0.68 + backHeight * 0.5, 0.42);
       backrest.rotation.x = 0.14;
       backrest.castShadow = this.enableShadow;
       this.chassis.add(backrest);
 
-      const backAccent = new THREE.Mesh(
-        new THREE.BoxGeometry(backWidth + 0.06, 0.14, 0.13),
-        accentMat
-      );
-      backAccent.position.set(0, 0.68 + backHeight * 0.82, 0.45);
+      const backAccent = new THREE.Mesh(createCapsule(0.075, backWidth + 0.08), accentMat);
+      backAccent.rotation.z = Math.PI / 2;
+      backAccent.position.set(0, 0.68 + backHeight * 0.84, 0.45);
       backAccent.rotation.x = 0.14;
       this.chassis.add(backAccent);
 
-      // Armrests
-      const armGeo = new THREE.BoxGeometry(0.08, 0.07, 0.64);
+      // Smooth Capsule Armrests
+      const armGeo = createCapsule(0.048, 0.66);
       const armL = new THREE.Mesh(armGeo, accentMat);
+      armL.rotation.x = Math.PI / 2;
       armL.position.set(-0.45, 0.86, 0.08);
       this.chassis.add(armL);
       const armR = armL.clone();
@@ -285,12 +326,12 @@
       this.casterR.add(casterWheelR);
       this.chassis.add(this.casterR);
 
-      // Thrusters (visible on all rigs when boosting, extra big twin nozzles on Rocket Rig)
+      // Thrusters (smooth rounded plasma flames, zero pointy cones)
       const nozzleCount = this.rigId === 'rocket' ? 2 : 1;
-      const nozzleGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.34, 12);
-      const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
-      const flameGeo = new THREE.ConeGeometry(0.12, 0.65, 10);
-      const flameMat = new THREE.MeshBasicMaterial({ color: 0xff7b00 });
+      const nozzleGeo = new THREE.CylinderGeometry(0.095, 0.13, 0.34, 16);
+      const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.25 });
+      const flameGeo = createCapsule(0.12, 0.58);
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
 
       for (let i = 0; i < nozzleCount; i++) {
         const offsetX = nozzleCount === 2 ? (i === 0 ? -0.22 : 0.22) : 0;
@@ -315,9 +356,10 @@
       const suitMat = new THREE.MeshStandardMaterial({ color: this.driverColor, roughness: 0.5 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
 
-      // Legs
-      const legGeo = new THREE.BoxGeometry(0.18, 0.18, 0.52);
+      // Legs (smooth rounded capsules)
+      const legGeo = createCapsule(0.095, 0.54);
       const legL = new THREE.Mesh(legGeo, darkMat);
+      legL.rotation.x = Math.PI / 2;
       legL.position.set(-0.18, 0.08, -0.26);
       this.driverGroup.add(legL);
       const legR = legL.clone();
@@ -329,59 +371,64 @@
       this.torsoPivot.position.set(0, 0.12, 0.04);
       this.driverGroup.add(this.torsoPivot);
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.28), suitMat);
+      const torso = new THREE.Mesh(createCapsule(0.22, 0.56), suitMat);
+      torso.scale.set(1.12, 1.0, 0.72);
       torso.position.set(0, 0.28, 0);
       torso.castShadow = this.enableShadow;
       this.torsoPivot.add(torso);
 
-      // Helmet + Visor
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), suitMat);
+      // Helmet + Smooth Curved Visor + Capsule Crest
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), suitMat);
       head.position.set(0, 0.72, -0.02);
       head.castShadow = this.enableShadow;
       this.torsoPivot.add(head);
 
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.16), darkMat);
+      const visor = new THREE.Mesh(createCapsule(0.072, 0.34), darkMat);
+      visor.rotation.z = Math.PI / 2;
       visor.position.set(0, 0.72, -0.17);
       this.torsoPivot.add(visor);
 
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.34), accentMat);
-      stripe.position.set(0, 0.90, -0.02);
+      const stripe = new THREE.Mesh(createCapsule(0.048, 0.32), accentMat);
+      stripe.rotation.x = Math.PI / 2;
+      stripe.position.set(0, 0.91, -0.02);
       this.torsoPivot.add(stripe);
 
-      // Optional Hat / Accessory
+      // Optional Rounded Hat / Accessory
       if (this.hatId === 'crown') {
-        const crownMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.25 });
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.12, 8), crownMat);
-        base.position.set(0, 0.98, -0.02);
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.22 });
+        const base = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 22), crownMat);
+        base.rotation.x = Math.PI / 2;
+        base.position.set(0, 0.96, -0.02);
         this.torsoPivot.add(base);
         for (let i = 0; i < 4; i++) {
-          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 5), crownMat);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), crownMat);
           const ang = (i * Math.PI) / 2;
-          spike.position.set(Math.cos(ang) * 0.12, 1.07, -0.02 + Math.sin(ang) * 0.12);
-          this.torsoPivot.add(spike);
+          orb.position.set(Math.cos(ang) * 0.16, 1.03, -0.02 + Math.sin(ang) * 0.16);
+          this.torsoPivot.add(orb);
         }
       } else if (this.hatId === 'horns') {
-        const hornMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
-        const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 8), hornMat);
-        hornL.position.set(-0.17, 0.96, -0.02);
-        hornL.rotation.z = 0.45;
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28 });
+        const hornL = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.042, 10, 16, Math.PI * 0.7), hornMat);
+        hornL.position.set(-0.18, 0.94, -0.02);
+        hornL.rotation.z = 2.1;
         this.torsoPivot.add(hornL);
-        const hornR = hornL.clone();
-        hornR.position.x = 0.17;
-        hornR.rotation.z = -0.45;
+        const hornR = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.042, 10, 16, Math.PI * 0.7), hornMat);
+        hornR.position.set(0.18, 0.94, -0.02);
+        hornR.rotation.z = -0.3;
         this.torsoPivot.add(hornR);
       } else if (this.hatId === 'cap') {
-        const capMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45 });
-        const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.09, 12), capMat);
-        dome.position.set(0, 0.92, -0.02);
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.245, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), capMat);
+        dome.position.set(0, 0.77, -0.02);
         this.torsoPivot.add(dome);
-        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.22), capMat);
-        brim.position.set(0, 0.89, -0.22);
+        const brim = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), capMat);
+        brim.scale.set(1.05, 0.18, 0.85);
+        brim.position.set(0, 0.85, -0.22);
         this.torsoPivot.add(brim);
       }
 
-      // Arms
-      const armDriverGeo = new THREE.BoxGeometry(0.13, 0.44, 0.13);
+      // Smooth Capsule Arms
+      const armDriverGeo = createCapsule(0.075, 0.45);
       this.leftArm = new THREE.Mesh(armDriverGeo, suitMat);
       this.leftArm.position.set(-0.32, 0.34, -0.08);
       this.leftArm.rotation.x = 0.72;
@@ -469,7 +516,7 @@
       this.particles = [];
       this.rings = [];
 
-      const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+      const geo = new THREE.SphereGeometry(0.15, 10, 8);
       const count = maxParticles || 120;
       for (let i = 0; i < count; i++) {
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
