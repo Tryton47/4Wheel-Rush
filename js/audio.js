@@ -202,6 +202,17 @@
       this._tone(320, 880, 0.18, 'triangle', 0.09, 0.03);
     }
 
+    playBumper() {
+      this._tone(280, 620, 0.16, 'sine', 0.18, 0);
+      this._tone(420, 920, 0.14, 'triangle', 0.1, 0.02);
+    }
+
+    playStunt(combo) {
+      const pitch = Math.min(1.6, 1 + ((combo || 1) - 1) * 0.12);
+      this._tone(440 * pitch, 880 * pitch, 0.14, 'triangle', 0.14, 0);
+      this._tone(659 * pitch, 1175 * pitch, 0.18, 'sine', 0.12, 0.06);
+    }
+
     playBoostPad() {
       this._tone(360, 980, 0.24, 'sawtooth', 0.09, 0);
       this._tone(540, 1240, 0.2, 'triangle', 0.1, 0.04);
