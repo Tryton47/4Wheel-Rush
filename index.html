@@ -129,7 +129,9 @@
           <div class="hud-card hud-timer">
             <span class="hud-label" id="hud-course-tag">SKYWARD PLAZA</span>
             <strong id="hud-timer-val" class="hud-value">00:00.0</strong>
+            <span id="hud-ghost-gap" class="hud-ghost-gap hidden">Ghost: +0.0m</span>
           </div>
+          <div id="hud-combo" class="hud-combo hidden" role="status" aria-live="polite">STUNT x1</div>
           <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
         </div>
 
@@ -327,6 +329,13 @@
     <!-- Finish Modal -->
     <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="modal-card modal-narrow result-card">
+        <div class="result-trophy" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
+            <path d="M20 12h24v16c0 8.5-5.4 14-12 14s-12-5.5-12-14V12z" fill="#fbbf24" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M20 16h-7c0 9 3 13 7 14M44 16h7c0 9-3 13-7 14" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 42v9M22 52h20" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
         <span id="result-badge" class="result-badge">FINISH!</span>
         <h2 id="result-title">JUARA 1!</h2>
         <p id="result-subtitle" class="result-sub">Kamu menaklukkan puncak lintasan.</p>
