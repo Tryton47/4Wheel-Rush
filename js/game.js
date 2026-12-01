@@ -92,6 +92,8 @@
       this.camOrbitPitch = 0;
       this.toastTimer = 0;
       this.maxHeightReached = 0;
+      this.stuntCombo = 0;
+      this.stuntComboTimer = 0;
 
       // Input state
       this.keys = {};
@@ -156,6 +158,8 @@
         hudProgressFill: q('hud-progress-fill'),
         hudCourseTag: q('hud-course-tag'),
         hudTimerVal: q('hud-timer-val'),
+        hudGhostGap: q('hud-ghost-gap'),
+        hudCombo: q('hud-combo'),
         hudToast: q('hud-toast'),
         hudCoins: q('hud-coins'),
         btnRespawn: q('btn-respawn'),
@@ -231,7 +235,7 @@
       this.renderer.toneMappingExposure = 1.15;
 
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 420);
+      this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 680);
 
       // Lively 3-point Stumble-Guys-style lighting
       const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x818cf8, 0.92);
@@ -751,7 +755,7 @@
           <div>
             <div class="course-title-row">
               <span class="course-name">${course.name}</span>
-              <span class="course-diff">${course.difficulty}</span>
+              <span class="course-diff diff-${course.difficulty.toLowerCase()}">${course.difficulty}</span>
             </div>
             <p class="course-meta">${course.subtitle}</p>
           </div>
@@ -1045,6 +1049,10 @@
       this.camOrbitYaw = 0;
       this.camOrbitPitch = 0;
       this.cameraShake = 0;
+      this.stuntCombo = 0;
+      this.stuntComboTimer = 0;
+      if (this.el.hudCombo) this.el.hudCombo.classList.add('hidden');
+      if (this.el.hudGhostGap) this.el.hudGhostGap.classList.add('hidden');
 
       const highQ = this.save.quality !== 'balanced';
       const playerRig = FourWheel.wheelchair.getRigDef(this.save.equippedRig);
@@ -1172,10 +1180,25 @@
         this.particles.emitBurst(p.pos, 6, [0xe2e8f0, 0xcbd5e1], 4.5, 10);
         if (val > 0.65) this.cameraShake = Math.max(this.cameraShake, 0.16);
       } else if (ev === 'stunt') {
-        FourWheel.audio.playBoostPad();
-        this.particles.emitBurst(p.pos, 14, [0xfbbf24, 0x38bdf8, 0xff6b2b], 9, 12);
-        this._showToast('AIR STUNT +BOOST!');
+        this.stuntCombo = Math.min(8, (this.stuntCombo || 0) + 1);
+        this.stuntComboTimer = 7.5;
+        const coinBonus = this.stuntCombo * 5;
+        this.sessionCoins += coinBonus;
+        this.save.coins += coinBonus;
+        if (this.el.hudCoins) this.el.hudCoins.textContent = String(this.save.coins);
+        if (this.el.hudCombo) {
+          this.el.hudCombo.textContent = `STUNT x${this.stuntCombo} (+${coinBonus} Koin)`;
+          this.el.hudCombo.classList.remove('hidden');
+        }
+        FourWheel.audio.playStunt(this.stuntCombo);
+        this.particles.emitBurst(p.pos, 16, [0xfbbf24, 0x38bdf8, 0xff6b2b], 9, 12);
+        this._showToast(this.stuntCombo > 1 ? `STUNT COMBO x${this.stuntCombo}!` : 'AIR STUNT +BOOST!');
         this._unlockAchievement('stunt_pro');
+      } else if (ev === 'bumper') {
+        FourWheel.audio.playBumper();
+        this.cameraShake = Math.max(this.cameraShake, 0.22);
+        this.particles.emitBurst(p.pos, 12, [0xec4899, 0xfacc15, 0x38bdf8], 9, 11);
+        this._showToast('MEMBAL!');
       } else if (ev === 'bounce') {
         FourWheel.audio.playBounce();
         this.particles.emitBurst(p.pos, 12, [0xec4899, 0xfef08a], 8, 12);
@@ -1633,6 +1656,13 @@
         this.toastTimer -= dt;
         if (this.toastTimer <= 0) this.el.hudToast.classList.add('hidden');
       }
+      if (this.stuntComboTimer > 0) {
+        this.stuntComboTimer -= dt;
+        if (this.stuntComboTimer <= 0) {
+          this.stuntCombo = 0;
+          if (this.el.hudCombo) this.el.hudCombo.classList.add('hidden');
+        }
+      }
 
       if (this.state === 'countdown') {
         this.countdownTimer -= dt;
@@ -1641,9 +1671,15 @@
           this.lastCountdownStep = step;
           if (step > 0) {
             this.el.countdownText.textContent = String(step);
+            this.el.countdownOverlay.classList.remove('pop');
+            void this.el.countdownOverlay.offsetWidth;
+            this.el.countdownOverlay.classList.add('pop');
             FourWheel.audio.playCountdown(false);
           } else {
             this.el.countdownText.textContent = 'GAS!';
+            this.el.countdownOverlay.classList.remove('pop');
+            void this.el.countdownOverlay.offsetWidth;
+            this.el.countdownOverlay.classList.add('pop');
             FourWheel.audio.playCountdown(true);
             FourWheel.audio.startMusic();
             this.state = 'playing';
@@ -1699,6 +1735,19 @@
       this.el.hudTimerVal.textContent = formatTime(this.raceTime);
       this.el.hudSpeed.textContent = `${Math.round(horizSpeed * 3.6)} km/h`;
       this.el.hudBoostFill.style.width = `${Math.round(pp.boostEnergy)}%`;
+      if (this.el.hudBoostFill.parentElement) {
+        this.el.hudBoostFill.parentElement.classList.toggle('boosting', boostActive);
+      }
+      if (this.el.hudGhostGap && this.ghostPlayer) {
+        const gap = this.ghostPlayer.getGapMeters(pp.pos, courseDef.finishCenter);
+        if (gap !== null) {
+          this.el.hudGhostGap.classList.remove('hidden');
+          const ahead = gap >= 0;
+          this.el.hudGhostGap.classList.toggle('ahead', ahead);
+          this.el.hudGhostGap.classList.toggle('behind', !ahead);
+          this.el.hudGhostGap.textContent = `Ghost: ${ahead ? '+' : ''}${gap.toFixed(1)}m`;
+        }
+      }
 
       const startZ = courseDef.startPos.z;
       const totalDist = Math.hypot(
@@ -1727,9 +1776,13 @@
     _updateCamera(dt) {
       if (this.state === 'menu' && this.playerRacer) {
         const target = this.playerRacer.phys.pos;
-        const ang = this.simTime * 0.35;
-        this.camera.position.set(target.x + Math.sin(ang) * 7.2, target.y + 3.4, target.z + Math.cos(ang) * 7.2);
-        this.camera.lookAt(target.x, target.y + 1.1, target.z - 2);
+        const sway = Math.sin(this.simTime * 0.32) * 0.45;
+        this.camera.position.set(
+          target.x + Math.sin(sway) * 7.8,
+          target.y + 4.4,
+          target.z + Math.cos(sway) * 7.8
+        );
+        this.camera.lookAt(target.x, target.y + 2.2, target.z - 26);
         return;
       }
 
