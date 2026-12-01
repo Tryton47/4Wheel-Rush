@@ -227,29 +227,40 @@
       this.renderer.shadowMap.enabled = highQ;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.15;
 
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 420);
 
-      // Lighting
-      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.85);
+      // Lively 3-point Stumble-Guys-style lighting
+      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x818cf8, 0.92);
       this.scene.add(hemi);
 
-      this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+      this.sunLight = new THREE.DirectionalLight(0xfff3d1, 1.35);
       this.sunLight.position.set(22, 42, 24);
       this.sunLight.castShadow = highQ;
-      this.sunLight.shadow.mapSize.width = 1024;
-      this.sunLight.shadow.mapSize.height = 1024;
+      this.sunLight.shadow.mapSize.width = highQ ? 2048 : 1024;
+      this.sunLight.shadow.mapSize.height = highQ ? 2048 : 1024;
+      this.sunLight.shadow.radius = 4;
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 140;
-      const d = 34;
+      const d = 38;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.001;
+      this.sunLight.shadow.bias = -0.0008;
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
+
+      const rimLight = new THREE.DirectionalLight(0x67e8f9, 0.58);
+      rimLight.position.set(-24, 18, -22);
+      this.scene.add(rimLight);
+
+      const warmBounce = new THREE.DirectionalLight(0xfda4af, 0.28);
+      warmBounce.position.set(16, -6, -18);
+      this.scene.add(warmBounce);
 
       this.world = new FourWheel.courses.CourseWorld(this.scene, highQ);
       this.particles = new FourWheel.wheelchair.ParticleSystem(this.scene, highQ ? 140 : 80);
@@ -1046,7 +1057,7 @@
           playerStats.jumpVel *= 1.22;
         }
       }
-      const spawnLanes = this.mode === 'race' ? [-5.2, -3.1, -1.0, 1.0, 3.1, 5.2] : [0];
+      const spawnLanes = this.mode === 'race' ? [-9.0, -5.4, -1.8, 1.8, 5.4, 9.0] : [0];
 
       // Spawn Player
       const playerPos = new THREE.Vector3(
@@ -1734,8 +1745,8 @@
       const camYaw = pp.yaw + this.camOrbitYaw;
       const backX = Math.sin(camYaw);
       const backZ = Math.cos(camYaw);
-      const dist = 8.8;
-      const height = 4.2 + this.camOrbitPitch * 5.0;
+      const dist = 9.8;
+      const height = 4.7 + this.camOrbitPitch * 5.0;
 
       const desiredPos = TMP_DESIRED_POS.set(
         pp.pos.x + backX * dist,
