@@ -192,6 +192,16 @@
       this._tone(190, 460, 0.15, 'triangle', 0.14, 0);
     }
 
+    playAirHop() {
+      this._tone(310, 680, 0.13, 'sine', 0.14, 0);
+      this._tone(520, 880, 0.1, 'triangle', 0.08, 0.02);
+    }
+
+    playRocket() {
+      this._tone(160, 520, 0.36, 'sawtooth', 0.11, 0);
+      this._tone(440, 1280, 0.32, 'triangle', 0.12, 0.04);
+    }
+
     playLand(intensity) {
       const vol = Math.min(0.18, 0.04 + intensity * 0.12);
       this._tone(130, 48, 0.11, 'sine', vol, 0);
