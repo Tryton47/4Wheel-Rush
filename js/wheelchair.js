@@ -102,6 +102,24 @@
     { id: 'yellow', name: 'Kuning', hex: 0xeab308, css: '#eab308' },
   ];
 
+  let _flameGlowTex = null;
+  function getFlameGlowTexture() {
+    if (_flameGlowTex) return _flameGlowTex;
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255, 255, 224, 0.95)');
+    grad.addColorStop(0.45, 'rgba(251, 146, 60, 0.55)');
+    grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+    _flameGlowTex = new THREE.CanvasTexture(canvas);
+    _flameGlowTex.encoding = THREE.sRGBEncoding;
+    return _flameGlowTex;
+  }
+
   function getRigDef(id) {
     return RIG_CATALOG.find((r) => r.id === id) || RIG_CATALOG[0];
   }
@@ -378,6 +396,16 @@
         flame.rotation.x = Math.PI / 2;
         flame.position.set(offsetX, 0.56, 1.08);
         flame.visible = false;
+        const glow = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: getFlameGlowTexture(),
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        glow.scale.set(0.95, 1.1, 1);
+        flame.add(glow);
         this.chassis.add(flame);
         this.flames.push(flame);
       }
@@ -641,6 +669,21 @@
     emitDust(pos, color) {
       const v = new THREE.Vector3((Math.random() - 0.5) * 2.5, 1 + Math.random() * 2, (Math.random() - 0.5) * 2.5);
       this.emit(pos, v, color || 0xe2e8f0, 0.65, 0.35, 3);
+    }
+
+    emitDriftSpark(pos, yaw) {
+      const rx = Math.cos(yaw) * 0.55;
+      const rz = -Math.sin(yaw) * 0.55;
+      const bx = Math.sin(yaw) * 0.45;
+      const bz = Math.cos(yaw) * 0.45;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const spawn = new THREE.Vector3(pos.x + rx * side + bx, pos.y + 0.18, pos.z + rz * side + bz);
+      const vel = new THREE.Vector3(
+        bx * 3.5 + (Math.random() - 0.5) * 2.4,
+        1.8 + Math.random() * 2.2,
+        bz * 3.5 + (Math.random() - 0.5) * 2.4
+      );
+      this.emit(spawn, vel, Math.random() < 0.5 ? 0xfbbf24 : 0x38bdf8, 0.48, 0.24, 9);
     }
 
     emitWheelTrail(pos, yaw, color) {
