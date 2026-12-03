@@ -171,10 +171,12 @@
     ];
 
     const hazards = [
+      { kind: 'bumper', x: 34, y: 13.8, z: -89, radius: 1.4, speed: 1.8, moveAmp: [5.2, 0, 0], knockPower: 14, bounceY: 7.5, color: 0x06b6d4 },
       { kind: 'pendulum', x: 34, y: 20.0, z: -102, length: 6.9, radius: 1.15, speed: 2.3, phase: 0, axis: 'z', knockPower: 15 },
       { kind: 'pendulum', x: 34, y: 20.0, z: -112, length: 6.9, radius: 1.15, speed: 2.3, phase: Math.PI, axis: 'z', knockPower: 15 },
       { kind: 'sweeper', x: 18, y: 22.4, z: -152, length: 12.2, radius: 0.55, speed: 2.1, phase: 0, knockPower: 15 },
       { kind: 'sweeper', x: 3, y: 23.0, z: -152, length: 12.2, radius: 0.55, speed: -2.1, phase: 1.0, knockPower: 15 },
+      { kind: 'bumper', x: -12, y: 30.3, z: -169, radius: 1.35, speed: 2.0, moveAmp: [4.8, 0, 0], knockPower: 14, bounceY: 8.0, color: 0xec4899 },
     ];
 
     const checkpoints = [
@@ -276,6 +278,7 @@
 
     const hazards = [
       { kind: 'pendulum', x: 0, y: 12.6, z: -40, length: 6.2, radius: 1.05, speed: 2.3, phase: 0, axis: 'z', knockPower: 15 },
+      { kind: 'bumper', x: 0, y: 21.8, z: -134, radius: 1.4, speed: 1.8, moveAmp: [5.0, 0, 0], knockPower: 15, bounceY: 8.2, color: 0x38bdf8 },
       { kind: 'sweeper', x: 0, y: 30.8, z: -187, length: 14, radius: 0.55, speed: 2.35, phase: 0, knockPower: 16 },
       { kind: 'pendulum', x: 0, y: 41.8, z: -236, length: 6.9, radius: 1.15, speed: 2.5, phase: 0, axis: 'z', knockPower: 16 },
       { kind: 'pendulum', x: 0, y: 44.0, z: -246, length: 6.9, radius: 1.15, speed: 2.5, phase: Math.PI, axis: 'z', knockPower: 16 },
@@ -376,13 +379,14 @@
     const hazards = [
       { kind: 'pendulum', x: -1.5, y: 15.0, z: -86, length: 6.2, radius: 1.15, speed: 2.3, maxAngle: 0.9, axis: 'z', knockPower: 16 },
       { kind: 'pendulum', x: 1.5, y: 15.0, z: -98, length: 6.2, radius: 1.15, speed: 2.3, phase: Math.PI, maxAngle: 0.9, axis: 'z', knockPower: 16 },
+      { kind: 'bumper', x: 0, y: 22.3, z: -172, radius: 1.45, speed: 2.1, moveAmp: [5.6, 0, 0], knockPower: 15, bounceY: 8.5, color: 0xf97316 },
       { kind: 'sweeper', x: 0, y: 23.1, z: -194, length: 13, radius: 0.55, speed: 2.2, knockPower: 16 },
     ];
 
     const checkpoints = [
-      { x: 0, y: 5.2, z: -44, yaw: 0 },
-      { x: 0, y: 11.2, z: -140, yaw: 0 },
-      { x: 0, y: 25.2, z: -234, yaw: 0 },
+      { x: 0, y: 5.2, z: -44, yaw: 0, label: 'Checkpoint 1' },
+      { x: 0, y: 11.2, z: -140, yaw: 0, label: 'Checkpoint 2' },
+      { x: 0, y: 25.2, z: -234, yaw: 0, label: 'Checkpoint 3' },
     ];
 
     const coins = [
@@ -605,6 +609,71 @@
     return tex;
   }
 
+  function createOceanNormalTexture() {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * Math.PI * 2;
+        const v = (y / size) * Math.PI * 2;
+        const nx = Math.cos(u * 2 + v) * 0.25 + Math.cos(u * 3 - v * 2) * 0.18;
+        const ny = Math.sin(v * 2 + u) * 0.25 + Math.sin(v * 4 + u * 2) * 0.16;
+        const idx = (y * size + x) * 4;
+        data[idx] = Math.round(128 + nx * 120);
+        data[idx + 1] = Math.round(128 + ny * 120);
+        data[idx + 2] = 255;
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(36, 36);
+    return tex;
+  }
+
+  function createToyTileTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 124, 124);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(10, 10, 108, 16);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createGlowSpriteTexture(innerColor, outerColor) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, innerColor || 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.4, outerColor || 'rgba(253, 224, 71, 0.45)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
   class CourseWorld {
     constructor(scene, enableShadow) {
       this.scene = scene;
@@ -622,6 +691,10 @@
       this.decorRings = [];
       this.decorDrones = [];
       this.oceanTex = createOceanTexture();
+      this.oceanNormalTex = createOceanNormalTexture();
+      this.tileTex = createToyTileTexture();
+      this.sunGlowTex = createGlowSpriteTexture('rgba(255, 251, 235, 0.95)', 'rgba(253, 224, 71, 0.35)');
+      this.cyanGlowTex = createGlowSpriteTexture('rgba(224, 242, 254, 0.9)', 'rgba(56, 189, 248, 0.35)');
       this.boostTex = createStripeTexture('#0284c7', '#67e8f9');
       this.conveyorTex = createStripeTexture('#1e293b', '#f97316');
       this.finishTex = createCheckerTexture();
@@ -662,13 +735,36 @@
       skyDome.position.set(0, 18, -145);
       this.group.add(skyDome);
 
+      // Glowing Sun Disc & Halo in Horizon
+      const sunOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(14, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
+      );
+      sunOrb.position.set(58, 72, -395);
+      this.group.add(sunOrb);
+      const sunHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.sunGlowTex,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          fog: false,
+        })
+      );
+      sunHalo.scale.set(92, 92, 1);
+      sunHalo.position.copy(sunOrb.position);
+      this.group.add(sunHalo);
+
       // Sunny Turquoise Ocean, Sand Islands & Palm Trees (4Wheel Challenge signature beach bay)
       if (courseDef.ocean) {
         const oceanMat = new THREE.MeshStandardMaterial({
           map: this.oceanTex,
+          normalMap: this.oceanNormalTex,
+          normalScale: new THREE.Vector2(0.45, 0.45),
           color: 0x38bdf8,
-          roughness: 0.18,
-          metalness: 0.25,
+          roughness: 0.08,
+          metalness: 0.55,
+          envMapIntensity: 1.5,
         });
         const ocean = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), oceanMat);
         ocean.rotation.x = -Math.PI / 2;
@@ -893,9 +989,11 @@
           });
         } else {
           mat = new THREE.MeshStandardMaterial({
+            map: def.surface === 'ice' || def.surface === 'mud' ? null : this.tileTex,
             color: def.color || 0x3b82f6,
-            roughness: def.surface === 'ice' ? 0.14 : 0.42,
-            metalness: def.surface === 'ice' ? 0.18 : 0.08,
+            roughness: def.surface === 'ice' ? 0.12 : 0.34,
+            metalness: def.surface === 'ice' ? 0.2 : 0.08,
+            envMapIntensity: 1.15,
           });
         }
 
@@ -1077,6 +1175,17 @@
         const rim = new THREE.Mesh(coinRimGeo, coinMat);
         rim.rotation.x = Math.PI / 2;
         coinGroup.add(rim);
+        const cHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.sunGlowTex,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        cHalo.scale.set(2.2, 2.2, 1);
+        coinGroup.add(cHalo);
         coinGroup.rotation.x = Math.PI / 2;
         coinGroup.position.set(c.x, c.y, c.z);
         this.group.add(coinGroup);
@@ -1095,6 +1204,17 @@
       for (let i = 0; i < courseDef.itemCrates.length; i++) {
         const cr = courseDef.itemCrates[i];
         const mesh = new THREE.Mesh(crateGeo, crateMat);
+        const crateHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.cyanGlowTex,
+            transparent: true,
+            opacity: 0.65,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        crateHalo.scale.set(2.8, 2.8, 1);
+        mesh.add(crateHalo);
         mesh.position.set(cr.x, cr.y, cr.z);
         this.group.add(mesh);
         this.crates.push({
@@ -1272,6 +1392,8 @@
       }
       this.oceanTex.offset.x += 0.08 * dt;
       this.oceanTex.offset.y += 0.05 * dt;
+      this.oceanNormalTex.offset.x -= 0.09 * dt;
+      this.oceanNormalTex.offset.y += 0.06 * dt;
       for (let i = 0; i < this.coins.length; i++) {
         const coin = this.coins[i];
         if (!coin.collected) {
