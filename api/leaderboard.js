@@ -80,17 +80,25 @@ module.exports = async function handler(req, res) {
 
       const key = `lb:${course}:${mode}`;
       const entries = await getEntries(key);
-      entries.push({
-        name,
-        rig,
-        time: Math.round(time * 100) / 100,
-        at: new Date().toISOString().slice(0, 10),
-      });
+      const roundedTime = Math.round(time * 100) / 100;
+      const existingIdx = entries.findIndex((e) => e.name.toLowerCase() === name.toLowerCase());
+      if (existingIdx >= 0) {
+        if (roundedTime < entries[existingIdx].time) {
+          entries[existingIdx] = { name, rig, time: roundedTime, at: new Date().toISOString().slice(0, 10) };
+        }
+      } else {
+        entries.push({
+          name,
+          rig,
+          time: roundedTime,
+          at: new Date().toISOString().slice(0, 10),
+        });
+      }
       entries.sort((a, b) => a.time - b.time);
       const top = entries.slice(0, 15);
       const storage = await saveEntries(key, top);
 
-      return res.status(200).json({ ok: true, storage, entries: top });
+      return res.status(200).json({ ok: true, storage, total: entries.length, entries: top });
     }
 
     res.setHeader('Allow', 'GET, POST');
