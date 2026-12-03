@@ -13,11 +13,15 @@
     }
   }
 
-  function saveGhostRun(key, rigId, frames) {
+  function saveGhostRun(key, rigId, frames, totalTime) {
     if (!frames || frames.length < 4) return;
     try {
       const all = loadAllGhosts();
-      all[key] = { rig: rigId, frames };
+      all[key] = {
+        rig: rigId,
+        time: totalTime || frames[frames.length - 1][0],
+        frames,
+      };
       global.localStorage.setItem(GHOST_STORAGE_KEY, JSON.stringify(all));
     } catch (_e) {
       // Ignore storage quota errors
@@ -57,6 +61,7 @@
     constructor(scene, ghostData) {
       this.scene = scene;
       this.frames = ghostData && Array.isArray(ghostData.frames) ? ghostData.frames : [];
+      this.bestTime = ghostData && ghostData.time ? ghostData.time : (this.frames.length ? this.frames[this.frames.length - 1][0] : 0);
       this.mesh = null;
       this.cursor = 0;
       this.currentPos = new THREE.Vector3();
