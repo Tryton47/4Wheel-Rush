@@ -85,6 +85,30 @@
 
       this.windFilter = windFilter;
       this.windGain = windGain;
+      this.noiseBuffer = buffer;
+    }
+
+    _noiseBurst(duration, freq, filterType, volume, delay) {
+      if (this.muted || !this.ctx || !this.noiseBuffer) return;
+      const t0 = this.ctx.currentTime + (delay || 0);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType || 'bandpass';
+      filter.frequency.setValueAtTime(freq || 1200, t0);
+      filter.Q.value = 1.2;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(volume || 0.12, t0 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + (duration || 0.12));
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(t0);
+      src.stop(t0 + (duration || 0.12) + 0.02);
     }
 
     setMuted(muted) {
@@ -100,30 +124,75 @@
       if (!this.musicEnabled) this.stopMusic();
     }
 
-    startMusic() {
-      if (!this.ctx || !this.musicEnabled || this.musicPlaying) return;
+    startMusic(courseId) {
+      if (!this.ctx || !this.musicEnabled) return;
+      this.stopMusic();
       this.musicPlaying = true;
-      const bassNotes = [130.81, 0, 130.81, 155.56, 174.61, 0, 196.0, 155.56, 130.81, 0, 130.81, 196.0, 233.08, 0, 196.0, 174.61];
-      const leadNotes = [523.25, 0, 622.25, 523.25, 698.46, 0, 783.99, 0, 523.25, 622.25, 783.99, 0, 932.33, 783.99, 698.46, 622.25];
+      this.musicStep = 0;
+
+      const tracks = {
+        // Arena 1 (Sunny Bay): Upbeat C-Major Tropical Arcade Pop
+        skyward: {
+          stepMs: 112,
+          bass: [130.81, 0, 196.0, 0, 146.83, 0, 196.0, 0, 164.81, 0, 196.0, 0, 174.61, 196.0, 164.81, 146.83],
+          lead: [523.25, 659.25, 783.99, 0, 659.25, 783.99, 880.0, 0, 783.99, 659.25, 587.33, 523.25, 659.25, 0, 783.99, 1046.5],
+          leadType: 'triangle',
+          bassType: 'triangle',
+        },
+        // Arena 2 (Neon Factory): Driving A-Minor Electro Synthwave
+        factory: {
+          stepMs: 102,
+          bass: [110.0, 220.0, 110.0, 220.0, 130.81, 261.63, 130.81, 261.63, 146.83, 293.66, 146.83, 293.66, 164.81, 146.83, 130.81, 123.47],
+          lead: [440.0, 0, 523.25, 587.33, 659.25, 0, 523.25, 440.0, 587.33, 0, 659.25, 783.99, 880.0, 783.99, 659.25, 523.25],
+          leadType: 'square',
+          bassType: 'sawtooth',
+        },
+        // Arena 3 (Summit Gauntlet): Heroic D-Minor Chiptune Climb
+        gauntlet: {
+          stepMs: 96,
+          bass: [146.83, 0, 146.83, 220.0, 174.61, 0, 174.61, 220.0, 196.0, 0, 196.0, 233.08, 220.0, 196.0, 174.61, 164.81],
+          lead: [587.33, 698.46, 880.0, 0, 783.99, 698.46, 659.25, 587.33, 698.46, 880.0, 1046.5, 0, 932.33, 880.0, 783.99, 659.25],
+          leadType: 'triangle',
+          bassType: 'square',
+        },
+        // Arena 4 (Volcano Turbo Spire): Intense E-Phrygian Boss Rush
+        volcano: {
+          stepMs: 90,
+          bass: [82.41, 82.41, 164.81, 82.41, 87.31, 87.31, 174.61, 87.31, 98.0, 98.0, 196.0, 98.0, 110.0, 98.0, 87.31, 82.41],
+          lead: [659.25, 0, 698.46, 659.25, 783.99, 698.46, 659.25, 587.33, 659.25, 783.99, 987.77, 0, 1046.5, 987.77, 783.99, 698.46],
+          leadType: 'sawtooth',
+          bassType: 'sawtooth',
+        },
+      };
+
+      const tr = tracks[courseId] || tracks.skyward;
       this.musicTimer = global.setInterval(() => {
         if (!this.musicPlaying || this.muted || !this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
         const step = this.musicStep % 16;
         this.musicStep++;
+
+        // Punchy Kick on 0, 4, 8, 12
         if (step % 4 === 0) {
-          this._tone(110, 42, 0.09, 'sine', 0.075, 0);
+          this._tone(135, 42, 0.1, 'sine', 0.1, 0);
         }
+        // Snare / Clap on 4 & 12
+        if (step === 4 || step === 12) {
+          this._noiseBurst(0.08, 1800, 'highpass', 0.045, 0);
+        }
+        // Crisp Hi-hat on off-beats
         if (step % 2 === 1) {
-          this._tone(3200, 1800, 0.025, 'triangle', 0.015, 0);
+          this._noiseBurst(0.03, 5500, 'highpass', 0.022, 0);
         }
-        const bass = bassNotes[step];
+
+        const bass = tr.bass[step];
         if (bass > 0) {
-          this._tone(bass, bass * 0.98, 0.11, 'sawtooth', 0.028, 0);
+          this._tone(bass, bass * 0.99, 0.095, tr.bassType, 0.034, 0);
         }
-        const lead = leadNotes[step];
-        if (lead > 0 && (this.musicStep > 16)) {
-          this._tone(lead, lead, 0.1, 'triangle', 0.026, 0);
+        const lead = tr.lead[step];
+        if (lead > 0 && this.musicStep > 8) {
+          this._tone(lead, lead, 0.095, tr.leadType, 0.028, 0);
         }
-      }, 135);
+      }, tr.stepMs);
     }
 
     stopMusic() {
@@ -189,78 +258,88 @@
     }
 
     playJump() {
-      this._tone(190, 460, 0.15, 'triangle', 0.14, 0);
+      this._tone(210, 580, 0.14, 'triangle', 0.16, 0);
+      this._tone(340, 740, 0.1, 'sine', 0.09, 0.02);
+      this._noiseBurst(0.07, 1600, 'bandpass', 0.06, 0);
     }
 
     playAirHop() {
-      this._tone(310, 680, 0.13, 'sine', 0.14, 0);
-      this._tone(520, 880, 0.1, 'triangle', 0.08, 0.02);
+      this._tone(380, 880, 0.13, 'sine', 0.15, 0);
+      this._tone(620, 1180, 0.11, 'triangle', 0.1, 0.03);
     }
 
     playRocket() {
-      this._tone(160, 520, 0.36, 'sawtooth', 0.11, 0);
-      this._tone(440, 1280, 0.32, 'triangle', 0.12, 0.04);
+      this._noiseBurst(0.32, 900, 'bandpass', 0.18, 0);
+      this._tone(140, 560, 0.34, 'sawtooth', 0.12, 0);
+      this._tone(420, 1320, 0.3, 'triangle', 0.12, 0.04);
     }
 
     playLand(intensity) {
-      const vol = Math.min(0.18, 0.04 + intensity * 0.12);
-      this._tone(130, 48, 0.11, 'sine', vol, 0);
+      const vol = Math.min(0.22, 0.06 + intensity * 0.15);
+      this._tone(145, 42, 0.12, 'sine', vol, 0);
+      this._noiseBurst(0.06, 650, 'lowpass', vol * 0.6, 0);
     }
 
     playBounce() {
-      this._tone(210, 690, 0.24, 'sine', 0.18, 0);
-      this._tone(320, 880, 0.18, 'triangle', 0.09, 0.03);
+      this._tone(180, 780, 0.24, 'sine', 0.2, 0);
+      this._tone(310, 1020, 0.2, 'triangle', 0.11, 0.025);
     }
 
     playBumper() {
-      this._tone(280, 620, 0.16, 'sine', 0.18, 0);
-      this._tone(420, 920, 0.14, 'triangle', 0.1, 0.02);
+      this._tone(880, 1320, 0.12, 'sine', 0.14, 0);
+      this._tone(240, 620, 0.16, 'triangle', 0.16, 0.01);
     }
 
     playStunt(combo) {
       const pitch = Math.min(1.6, 1 + ((combo || 1) - 1) * 0.12);
-      this._tone(440 * pitch, 880 * pitch, 0.14, 'triangle', 0.14, 0);
-      this._tone(659 * pitch, 1175 * pitch, 0.18, 'sine', 0.12, 0.06);
+      this._tone(440 * pitch, 880 * pitch, 0.14, 'triangle', 0.15, 0);
+      this._tone(659 * pitch, 1175 * pitch, 0.18, 'sine', 0.13, 0.05);
     }
 
     playBoostPad() {
-      this._tone(360, 980, 0.24, 'sawtooth', 0.09, 0);
-      this._tone(540, 1240, 0.2, 'triangle', 0.1, 0.04);
+      this._noiseBurst(0.18, 1900, 'bandpass', 0.11, 0);
+      this._tone(340, 1120, 0.24, 'sawtooth', 0.1, 0);
+      this._tone(580, 1480, 0.2, 'triangle', 0.11, 0.04);
     }
 
     playCoin() {
-      this._tone(987.77, 987.77, 0.07, 'sine', 0.12, 0);
-      this._tone(1318.51, 1318.51, 0.15, 'sine', 0.13, 0.065);
+      this._tone(987.77, 987.77, 0.065, 'sine', 0.14, 0);
+      this._tone(1318.51, 1318.51, 0.14, 'sine', 0.15, 0.055);
+      this._tone(1975.53, 1975.53, 0.12, 'triangle', 0.06, 0.07);
     }
 
     playPickup() {
-      this._tone(440, 660, 0.09, 'triangle', 0.13, 0);
-      this._tone(660, 990, 0.14, 'triangle', 0.13, 0.07);
+      this._tone(440, 660, 0.09, 'triangle', 0.14, 0);
+      this._tone(660, 1100, 0.15, 'sine', 0.14, 0.06);
     }
 
     playCheckpoint() {
-      this._tone(523.25, 523.25, 0.09, 'triangle', 0.13, 0);
-      this._tone(659.25, 659.25, 0.09, 'triangle', 0.13, 0.07);
-      this._tone(783.99, 783.99, 0.22, 'triangle', 0.15, 0.14);
+      this._tone(523.25, 523.25, 0.09, 'triangle', 0.14, 0);
+      this._tone(659.25, 659.25, 0.09, 'triangle', 0.14, 0.07);
+      this._tone(783.99, 1046.5, 0.24, 'sine', 0.16, 0.14);
     }
 
     playShockBlast() {
-      this._tone(190, 42, 0.32, 'sawtooth', 0.2, 0);
-      this._tone(780, 180, 0.22, 'square', 0.08, 0);
+      this._noiseBurst(0.28, 700, 'lowpass', 0.22, 0);
+      this._tone(210, 38, 0.32, 'sawtooth', 0.2, 0);
+      this._tone(780, 160, 0.22, 'square', 0.09, 0);
     }
 
     playHit() {
-      this._tone(220, 75, 0.19, 'sawtooth', 0.16, 0);
+      this._noiseBurst(0.14, 950, 'bandpass', 0.18, 0);
+      this._tone(240, 62, 0.2, 'sawtooth', 0.18, 0);
     }
 
     playFall() {
-      this._tone(520, 130, 0.32, 'sine', 0.13, 0);
+      this._tone(540, 120, 0.34, 'sine', 0.14, 0);
+      this._noiseBurst(0.24, 480, 'lowpass', 0.07, 0.04);
     }
 
     playWin() {
-      const notes = [523.25, 659.25, 783.99, 1046.5];
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((n, i) => {
-        this._tone(n, n, 0.22, 'triangle', 0.15, i * 0.09);
+        this._tone(n, n, 0.24, 'triangle', 0.16, i * 0.085);
+        this._tone(n * 0.5, n * 0.5, 0.24, 'sine', 0.09, i * 0.085);
       });
     }
   }

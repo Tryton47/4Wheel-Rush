@@ -20,29 +20,29 @@
   function buildSkywardCourse() {
     // Course 1: Flagship 4Wheel Challenge Sunny Bay Arena (Blue/Yellow tracks, Green bumper trims, Beach Sunset + Ocean!)
     const platforms = [
-      // Wide Start plaza over turquoise bay (royal blue + emerald green curbs)
-      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 26, h: 1.4, d: 24, color: 0x2563eb, trim: 0x10b981 },
+      // Wide Start plaza over turquoise bay (deep royal blue + emerald green curbs)
+      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 26, h: 1.4, d: 24, color: 0x1d4ed8, trim: 0x059669 },
       // Warmup uphill sunny yellow ramp (+4m)
-      { kind: 'box', surface: 'normal', x: 0, y: 1.5, z: -22, w: 20, h: 1.4, d: 24, rx: 0.17, color: 0xfacc15, trim: 0x10b981 },
+      { kind: 'box', surface: 'normal', x: 0, y: 1.5, z: -22, w: 20, h: 1.4, d: 24, rx: 0.17, color: 0xeab308, trim: 0x059669 },
       // Wide Boost strip at top of first ramp
       { kind: 'box', surface: 'boost', boostForce: 22, x: 0, y: 3.55, z: -38, w: 20, h: 1.4, d: 10, color: SURFACE_COLORS.boost },
       // Wide royal blue bridge with pendulum
-      { kind: 'box', surface: 'normal', x: 0, y: 3.6, z: -58, w: 18, h: 1.4, d: 20, color: 0x3b82f6, trim: 0x22c55e },
+      { kind: 'box', surface: 'normal', x: 0, y: 3.6, z: -58, w: 18, h: 1.4, d: 20, color: 0x2563eb, trim: 0x16a34a },
       // Checkpoint 1 deck
-      { kind: 'box', surface: 'normal', x: 0, y: 3.8, z: -77, w: 22, h: 1.4, d: 15, color: 0x10b981, trim: 0xfacc15 },
+      { kind: 'box', surface: 'normal', x: 0, y: 3.8, z: -77, w: 22, h: 1.4, d: 15, color: 0x059669, trim: 0xfacc15 },
       // Twin wide yellow seesaw planks (left & right choice!)
-      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: -5.2, y: 4.3, z: -92, w: 8.2, h: 0.95, d: 14, color: 0xfacc15 },
-      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: 5.2, y: 4.3, z: -92, w: 8.2, h: 0.95, d: 14, color: 0xfacc15 },
+      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: -5.2, y: 4.3, z: -92, w: 8.2, h: 0.95, d: 14, color: 0xeab308 },
+      { kind: 'seesaw', surface: 'normal', seesawAxis: 'x', x: 5.2, y: 4.3, z: -92, w: 8.2, h: 0.95, d: 14, color: 0xeab308 },
       // Landing deck + Wide Bounce pad up to upper tier
-      { kind: 'box', surface: 'normal', x: 0, y: 5.2, z: -108, w: 22, h: 1.4, d: 15, color: 0x2563eb, trim: 0xf97316 },
+      { kind: 'box', surface: 'normal', x: 0, y: 5.2, z: -108, w: 22, h: 1.4, d: 15, color: 0x1d4ed8, trim: 0xea580c },
       { kind: 'box', surface: 'bounce', bounceVel: 20, x: 0, y: 5.85, z: -112, w: 9.5, h: 0.65, d: 7, color: SURFACE_COLORS.bounce },
       // Upper tier landing (+7m higher -> y = 12.2)
-      { kind: 'box', surface: 'normal', x: 0, y: 11.7, z: -127, w: 22, h: 1.4, d: 18, color: 0xfacc15, trim: 0x2563eb },
+      { kind: 'box', surface: 'normal', x: 0, y: 11.7, z: -127, w: 22, h: 1.4, d: 18, color: 0xeab308, trim: 0x1d4ed8 },
       // Giant Sweeper Turntable Arena
-      { kind: 'turntable', surface: 'normal', spinSpeed: 0.65, x: 0, y: 12.0, z: -146, w: 22, h: 1.4, d: 22, color: 0x3b82f6 },
+      { kind: 'turntable', surface: 'normal', spinSpeed: 0.65, x: 0, y: 12.0, z: -146, w: 22, h: 1.4, d: 22, color: 0x7c3aed },
       // Checkpoint 2 deck + uphill ramp
-      { kind: 'box', surface: 'normal', x: 0, y: 12.2, z: -164, w: 20, h: 1.4, d: 16, color: 0x10b981, trim: 0xfacc15 },
-      { kind: 'box', surface: 'normal', x: 0, y: 14.5, z: -182, w: 18, h: 1.4, d: 22, rx: 0.21, color: 0xf97316, trim: 0xfef08a },
+      { kind: 'box', surface: 'normal', x: 0, y: 12.2, z: -164, w: 20, h: 1.4, d: 16, color: 0x059669, trim: 0xfacc15 },
+      { kind: 'box', surface: 'normal', x: 0, y: 14.5, z: -182, w: 18, h: 1.4, d: 22, rx: 0.21, color: 0xea580c, trim: 0xfef08a },
       // Split path: wide boost bridge (center) + wide safe left/right paths
       { kind: 'box', surface: 'boost', boostForce: 22, x: 0, y: 16.8, z: -201, w: 7.5, h: 1.4, d: 16, color: SURFACE_COLORS.boost },
       { kind: 'box', surface: 'normal', x: -8.8, y: 16.7, z: -201, w: 7.0, h: 1.4, d: 16, color: 0x3b82f6, trim: 0x22c55e },
@@ -643,13 +643,11 @@
     canvas.width = 128;
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.16)';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, 124, 124);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.fillRect(10, 10, 108, 16);
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -720,9 +718,9 @@
       this.clear();
       this.def = courseDef;
 
-      // Sky Dome & Fog (4Wheel Challenge golden-hour sunset gradient)
+      // Sky Dome & Fog (rich sunset gradient with light fog so track stays colorful)
       this.scene.background = new THREE.Color(courseDef.skyBottom);
-      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, 0.0022);
+      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, 0.0014);
 
       const skyGeo = new THREE.SphereGeometry(330, 24, 16);
       const skyMat = new THREE.MeshBasicMaterial({
@@ -990,10 +988,10 @@
         } else {
           mat = new THREE.MeshStandardMaterial({
             map: def.surface === 'ice' || def.surface === 'mud' ? null : this.tileTex,
-            color: def.color || 0x3b82f6,
-            roughness: def.surface === 'ice' ? 0.12 : 0.34,
-            metalness: def.surface === 'ice' ? 0.2 : 0.08,
-            envMapIntensity: 1.15,
+            color: def.color || 0x2563eb,
+            roughness: def.surface === 'ice' ? 0.14 : 0.44,
+            metalness: def.surface === 'ice' ? 0.18 : 0.05,
+            envMapIntensity: 0.32,
           });
         }
 

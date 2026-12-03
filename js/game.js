@@ -234,12 +234,12 @@
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 0.94;
 
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 680);
 
-      // Procedural Unity-style IBL Environment Map for glossy & metallic reflections
+      // Balanced Sky IBL for crisp metallic sheen without washing out colors
       if (THREE.PMREMGenerator) {
         try {
           const envCanvas = document.createElement('canvas');
@@ -247,18 +247,18 @@
           envCanvas.height = 128;
           const ectx = envCanvas.getContext('2d');
           const eGrad = ectx.createLinearGradient(0, 0, 0, 128);
-          eGrad.addColorStop(0.0, '#38bdf8');
-          eGrad.addColorStop(0.45, '#fbcfe8');
-          eGrad.addColorStop(0.55, '#fef08a');
-          eGrad.addColorStop(0.62, '#0ea5e9');
-          eGrad.addColorStop(1.0, '#1e293b');
+          eGrad.addColorStop(0.0, '#1d4ed8');
+          eGrad.addColorStop(0.48, '#93c5fd');
+          eGrad.addColorStop(0.55, '#fde68a');
+          eGrad.addColorStop(0.65, '#0369a1');
+          eGrad.addColorStop(1.0, '#0f172a');
           ectx.fillStyle = eGrad;
           ectx.fillRect(0, 0, 256, 128);
 
-          const sunSpot = ectx.createRadialGradient(180, 44, 2, 180, 44, 34);
-          sunSpot.addColorStop(0, 'rgba(255, 255, 240, 1)');
-          sunSpot.addColorStop(0.4, 'rgba(254, 240, 138, 0.7)');
-          sunSpot.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          const sunSpot = ectx.createRadialGradient(180, 46, 2, 180, 46, 28);
+          sunSpot.addColorStop(0, 'rgba(255, 255, 235, 0.9)');
+          sunSpot.addColorStop(0.5, 'rgba(253, 224, 71, 0.35)');
+          sunSpot.addColorStop(1, 'rgba(253, 224, 71, 0)');
           ectx.fillStyle = sunSpot;
           ectx.fillRect(0, 0, 256, 128);
 
@@ -274,16 +274,16 @@
         }
       }
 
-      // Lively 3-point Unity-style lighting
-      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x818cf8, 0.92);
+      // Rich, high-contrast 3-point lighting (deep shadows + vibrant colors)
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.48);
       this.scene.add(hemi);
 
-      this.sunLight = new THREE.DirectionalLight(0xfff3d1, 1.35);
+      this.sunLight = new THREE.DirectionalLight(0xfff5d6, 1.05);
       this.sunLight.position.set(22, 42, 24);
       this.sunLight.castShadow = highQ;
       this.sunLight.shadow.mapSize.width = highQ ? 2048 : 1024;
       this.sunLight.shadow.mapSize.height = highQ ? 2048 : 1024;
-      this.sunLight.shadow.radius = 4;
+      this.sunLight.shadow.radius = 2.5;
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 140;
       const d = 32;
@@ -291,17 +291,14 @@
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0006;
+      this.sunLight.shadow.bias = -0.0002;
+      this.sunLight.shadow.normalBias = 0.04;
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
-      const rimLight = new THREE.DirectionalLight(0x67e8f9, 0.58);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.28);
       rimLight.position.set(-24, 18, -22);
       this.scene.add(rimLight);
-
-      const warmBounce = new THREE.DirectionalLight(0xfda4af, 0.28);
-      warmBounce.position.set(16, -6, -18);
-      this.scene.add(warmBounce);
 
       this.world = new FourWheel.courses.CourseWorld(this.scene, highQ);
       this.particles = new FourWheel.wheelchair.ParticleSystem(this.scene, highQ ? 140 : 80);
@@ -482,7 +479,7 @@
           writeSave(this.save);
           FourWheel.audio.setMusicEnabled(this.save.music !== 'off');
           if (this.save.music !== 'off' && this.state === 'playing') {
-            FourWheel.audio.startMusic();
+            FourWheel.audio.startMusic(this.world && this.world.def ? this.world.def.id : 'skyward');
           }
         });
       }
@@ -1729,7 +1726,7 @@
             void this.el.countdownOverlay.offsetWidth;
             this.el.countdownOverlay.classList.add('pop');
             FourWheel.audio.playCountdown(true);
-            FourWheel.audio.startMusic();
+            FourWheel.audio.startMusic(this.world && this.world.def ? this.world.def.id : 'skyward');
             this.state = 'playing';
             setTimeout(() => {
               if (this.state !== 'countdown') this.el.countdownOverlay.classList.add('hidden');
