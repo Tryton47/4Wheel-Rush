@@ -253,6 +253,8 @@
 
       this.boostEnergy = 100;
       this.isBoosting = false;
+      this.isDrifting = false;
+      this.airHopAvailable = true;
       this.wheeliePitch = 0;
       this.visualRoll = 0;
       this.airFlipAngle = 0;
@@ -446,7 +448,8 @@
       }
 
       // Apply lateral tire grip (drifting builds a touch of boost!)
-      if (this.grounded && Math.abs(curLat) > 4.5 && this.surface !== 'ice') {
+      this.isDrifting = this.grounded && Math.abs(curLat) > 3.2;
+      if (this.isDrifting && this.surface !== 'ice') {
         this.boostEnergy = Math.min(100, this.boostEnergy + 12 * dt);
       }
       curLat = lerp(curLat, 0, Math.min(1, latGrip * dt));
@@ -472,21 +475,31 @@
         }
       }
 
-      // Coyote & Buffered Jump
+      // Coyote & Buffered Jump + Mid-Air Bunny Hop
       if (this.grounded) {
         this.coyoteTimer = 0.13;
+        this.airHopAvailable = true;
       } else if (this.coyoteTimer > 0) {
         this.coyoteTimer -= dt;
       }
 
-      if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0 && canControl) {
-        const jumpPower = this.stats.jumpVel * (this.isBoosting ? 1.08 : 1.0);
-        this.vel.y = Math.max(this.vel.y, jumpPower);
-        this.grounded = false;
-        this.coyoteTimer = 0;
-        this.jumpBufferTimer = 0;
-        this.squash = 1.24;
-        if (this.onEvent) this.onEvent('jump');
+      if (this.jumpBufferTimer > 0 && canControl) {
+        if (this.coyoteTimer > 0) {
+          const jumpPower = this.stats.jumpVel * (this.isBoosting ? 1.08 : 1.0);
+          this.vel.y = Math.max(this.vel.y, jumpPower);
+          this.grounded = false;
+          this.coyoteTimer = 0;
+          this.jumpBufferTimer = 0;
+          this.squash = 1.24;
+          if (this.onEvent) this.onEvent('jump');
+        } else if (this.airHopAvailable && this.airTime > 0.12 && this.boostEnergy >= 18) {
+          this.vel.y = Math.max(this.vel.y, this.stats.jumpVel * 0.74);
+          this.boostEnergy -= 18;
+          this.airHopAvailable = false;
+          this.jumpBufferTimer = 0;
+          this.squash = 1.2;
+          if (this.onEvent) this.onEvent('airhop');
+        }
       }
 
       // 3. Integrate & Resolve Platform Collisions
