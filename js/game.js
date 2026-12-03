@@ -94,6 +94,7 @@
       this.maxHeightReached = 0;
       this.stuntCombo = 0;
       this.stuntComboTimer = 0;
+      this.bestStuntCombo = 0;
 
       // Input state
       this.keys = {};
@@ -210,6 +211,7 @@
         resultTime: q('result-time'),
         resultBest: q('result-best'),
         resultCoins: q('result-coins'),
+        resultCombo: q('result-combo'),
         btnNextCourse: q('btn-next-course'),
         btnShareResult: q('btn-share-result'),
         btnPlayAgain: q('btn-play-again'),
@@ -232,12 +234,47 @@
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.15;
+      this.renderer.toneMappingExposure = 1.18;
 
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 680);
 
-      // Lively 3-point Stumble-Guys-style lighting
+      // Procedural Unity-style IBL Environment Map for glossy & metallic reflections
+      if (THREE.PMREMGenerator) {
+        try {
+          const envCanvas = document.createElement('canvas');
+          envCanvas.width = 256;
+          envCanvas.height = 128;
+          const ectx = envCanvas.getContext('2d');
+          const eGrad = ectx.createLinearGradient(0, 0, 0, 128);
+          eGrad.addColorStop(0.0, '#38bdf8');
+          eGrad.addColorStop(0.45, '#fbcfe8');
+          eGrad.addColorStop(0.55, '#fef08a');
+          eGrad.addColorStop(0.62, '#0ea5e9');
+          eGrad.addColorStop(1.0, '#1e293b');
+          ectx.fillStyle = eGrad;
+          ectx.fillRect(0, 0, 256, 128);
+
+          const sunSpot = ectx.createRadialGradient(180, 44, 2, 180, 44, 34);
+          sunSpot.addColorStop(0, 'rgba(255, 255, 240, 1)');
+          sunSpot.addColorStop(0.4, 'rgba(254, 240, 138, 0.7)');
+          sunSpot.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ectx.fillStyle = sunSpot;
+          ectx.fillRect(0, 0, 256, 128);
+
+          const envTex = new THREE.CanvasTexture(envCanvas);
+          envTex.mapping = THREE.EquirectangularReflectionMapping;
+          envTex.encoding = THREE.sRGBEncoding;
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          this.scene.environment = pmrem.fromEquirectangular(envTex).texture;
+          envTex.dispose();
+          pmrem.dispose();
+        } catch (_e) {
+          // Fallback gracefully if PMREM is unavailable
+        }
+      }
+
+      // Lively 3-point Unity-style lighting
       const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x818cf8, 0.92);
       this.scene.add(hemi);
 
@@ -249,12 +286,12 @@
       this.sunLight.shadow.radius = 4;
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 140;
-      const d = 38;
+      const d = 32;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0008;
+      this.sunLight.shadow.bias = -0.0006;
       this.scene.add(this.sunLight);
       this.scene.add(this.sunLight.target);
 
@@ -934,7 +971,10 @@
           return;
         }
         this.el.leaderboardList.innerHTML = entries
-          .map((e, i) => `<div class="lb-row${i === 0 ? ' top1' : ''}"><span>#${i + 1} ${e.name}</span><strong>${formatTime(e.time)}</strong></div>`)
+          .map((e, i) => {
+            const medalCls = i === 0 ? ' top1' : i === 1 ? ' top2' : i === 2 ? ' top3' : '';
+            return `<div class="lb-row${medalCls}"><span>#${i + 1} ${e.name}</span><strong>${formatTime(e.time)}</strong></div>`;
+          })
           .join('');
       } catch (_err) {
         this.el.leaderboardList.innerHTML = '<div class="lb-empty">Gagal memuat papan skor server.</div>';
@@ -1051,6 +1091,7 @@
       this.cameraShake = 0;
       this.stuntCombo = 0;
       this.stuntComboTimer = 0;
+      this.bestStuntCombo = 0;
       if (this.el.hudCombo) this.el.hudCombo.classList.add('hidden');
       if (this.el.hudGhostGap) this.el.hudGhostGap.classList.add('hidden');
 
@@ -1163,6 +1204,8 @@
       this._updateTouchVisibility();
       if (this.isDailyRun && this.dailyModifier) {
         this._showToast(`HARIAN: ${this.dailyModifier.label}`);
+      } else if (this.ghostPlayer && this.ghostPlayer.bestTime > 0) {
+        this._showToast(`MELAWAN GHOST (${formatTime(this.ghostPlayer.bestTime)})`);
       } else if (!this.save.seenTip) {
         this.save.seenTip = true;
         writeSave(this.save);
@@ -1175,12 +1218,16 @@
       if (ev === 'jump') {
         FourWheel.audio.playJump();
         this.particles.emitDust(p.pos, 0xe2e8f0);
+      } else if (ev === 'airhop') {
+        FourWheel.audio.playAirHop();
+        this.particles.emitBurst(p.pos, 8, [0x38bdf8, 0xffffff], 6, 8);
       } else if (ev === 'land') {
         FourWheel.audio.playLand(val || 0.4);
         this.particles.emitBurst(p.pos, 6, [0xe2e8f0, 0xcbd5e1], 4.5, 10);
         if (val > 0.65) this.cameraShake = Math.max(this.cameraShake, 0.16);
       } else if (ev === 'stunt') {
         this.stuntCombo = Math.min(8, (this.stuntCombo || 0) + 1);
+        if (this.stuntCombo > this.bestStuntCombo) this.bestStuntCombo = this.stuntCombo;
         this.stuntComboTimer = 7.5;
         const coinBonus = this.stuntCombo * 5;
         this.sessionCoins += coinBonus;
@@ -1339,7 +1386,7 @@
       if (!p.gadget) return;
 
       if (p.gadget === 'rocket') {
-        FourWheel.audio.playBoostPad();
+        FourWheel.audio.playRocket();
         p.boostEnergy = 100;
         p.boostPadTimer = 1.65;
         const fx = -Math.sin(p.yaw);
@@ -1630,7 +1677,7 @@
       const isNewRecord = !prevBest || this.raceTime < prevBest;
       if (isNewRecord) {
         this.save.records[recKey] = this.raceTime;
-        FourWheel.ghost.saveGhostRun(recKey, this.save.equippedRig, this.ghostRecorder.frames);
+        FourWheel.ghost.saveGhostRun(recKey, this.save.equippedRig, this.ghostRecorder.frames, this.raceTime);
       }
       writeSave(this.save);
       this._submitScoreToApi(courseDef.id, this.mode, this.raceTime);
@@ -1644,6 +1691,7 @@
       this.el.resultTime.textContent = formatTime(this.raceTime);
       this.el.resultBest.textContent = formatTime(this.save.records[recKey]);
       this.el.resultCoins.textContent = `+${this.sessionCoins}`;
+      if (this.el.resultCombo) this.el.resultCombo.textContent = `${this.bestStuntCombo}x`;
       this.el.resultModal.classList.remove('hidden');
     }
 
@@ -1725,6 +1773,9 @@
       }
       if (boostActive && Math.random() < 0.78) {
         this.particles.emitWheelTrail(pp.pos, pp.yaw, pp.boostPadTimer > 0 ? 0x38bdf8 : 0xf97316);
+      }
+      if (pp.isDrifting && Math.random() < 0.65) {
+        this.particles.emitDriftSpark(pp.pos, pp.yaw);
       }
 
       // Rolling tire & airborne wind audio
