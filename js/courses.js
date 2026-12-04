@@ -442,7 +442,128 @@
     };
   }
 
-  const COURSE_BUILDERS = [buildSkywardCourse, buildNeonFactoryCourse, buildSummitGauntletCourse, buildVolcanoSpireCourse];
+  function buildLavaCalderaCourse() {
+    // Course 5: "Lava Caldera" — Pure volcanic crater climb (Zero water!)
+    const platforms = [
+      // === 1/3 AWAL (MUDAH): Basalt track, side lava pools & slow moving lava stream ===
+      { kind: 'box', surface: 'normal', x: 0, y: -0.5, z: 0, w: 26, h: 1.5, d: 24, color: 0x292524, trim: 0xf97316 },
+      { kind: 'box', surface: 'normal', x: 0, y: 1.5, z: -22, w: 20, h: 1.4, d: 24, rx: 0.17, color: 0x44403c, trim: 0xea580c },
+      // Wide basalt arena with side lava pools (non-fatal slow+bounce)
+      { kind: 'box', surface: 'normal', x: 0, y: 3.6, z: -50, w: 24, h: 1.4, d: 34, color: 0x292524, trim: 0x78716c },
+      { kind: 'box', surface: 'lava', x: -8.8, y: 4.25, z: -48, w: 5.5, h: 0.35, d: 22, color: 0xf97316 },
+      { kind: 'box', surface: 'lava', x: 8.8, y: 4.25, z: -48, w: 5.5, h: 0.35, d: 22, color: 0xf97316 },
+      // Slow-moving lava stream crossing one lane
+      { kind: 'moving', surface: 'lava', x: 0, y: 4.3, z: -65, w: 8, h: 0.35, d: 5, moveAmp: [6.5, 0, 0], moveSpeed: 0.9, color: 0xf97316 },
+      // Checkpoint 1 (1/3 jalur)
+      { kind: 'box', surface: 'normal', x: 0, y: 3.8, z: -84, w: 22, h: 1.4, d: 15, color: 0x1c1917, trim: 0x22c55e },
+
+      // === 1/3 TENGAH (MENENGAH): Hot wind, periodic geysers & parabolic magma balls ===
+      { kind: 'box', surface: 'normal', x: 0, y: 6.1, z: -106, w: 18, h: 1.4, d: 26, rx: 0.17, color: 0x44403c, trim: 0xf97316 },
+      { kind: 'wind', x: 0, y: 8.2, z: -106, w: 20, h: 4.5, d: 22, windForce: [10.5, 0, 0] },
+      // Geyser & Magma Arena
+      { kind: 'box', surface: 'normal', x: 0, y: 8.6, z: -136, w: 24, h: 1.5, d: 34, color: 0x292524, trim: 0xdc2626 },
+      { kind: 'box', surface: 'lava', x: -9.5, y: 9.25, z: -136, w: 4.2, h: 0.35, d: 24, color: 0xf97316 },
+      { kind: 'box', surface: 'lava', x: 9.5, y: 9.25, z: -136, w: 4.2, h: 0.35, d: 24, color: 0xf97316 },
+      // Uphill basalt ramp to 2/3 checkpoint
+      { kind: 'box', surface: 'normal', x: 0, y: 11.4, z: -164, w: 18, h: 1.4, d: 24, rx: 0.21, color: 0x44403c, trim: 0xea580c },
+      // Checkpoint 2 (2/3 jalur)
+      { kind: 'box', surface: 'normal', x: 0, y: 14.0, z: -184, w: 22, h: 1.4, d: 15, color: 0x1c1917, trim: 0x22c55e },
+
+      // === 1/3 AKHIR (SULIT): Narrow stone bridge + Timed Collapse + Geysers ===
+      { kind: 'box', surface: 'normal', x: 0, y: 14.1, z: -203, w: 7.8, h: 1.3, d: 20, color: 0x57534e, trim: 0xf97316 },
+      // Cracked timed-collapse basalt stones
+      { kind: 'collapse', surface: 'normal', x: -4.2, y: 14.5, z: -219, w: 8.5, h: 1.1, d: 9.5, collapseDelay: 0.85, respawnDelay: 3.0, color: 0x57534e, trim: 0xfacc15 },
+      { kind: 'collapse', surface: 'normal', x: 4.2, y: 14.9, z: -228, w: 8.5, h: 1.1, d: 9.5, collapseDelay: 0.85, respawnDelay: 3.0, color: 0x57534e, trim: 0xfacc15 },
+      { kind: 'collapse', surface: 'normal', x: 0, y: 15.3, z: -238, w: 9.5, h: 1.1, d: 9.5, collapseDelay: 0.8, respawnDelay: 3.0, color: 0x57534e, trim: 0xef4444 },
+      // Checkpoint 3 (3/3 jalur) + Final Crater Boost Ramp
+      { kind: 'box', surface: 'normal', x: 0, y: 15.8, z: -252, w: 20, h: 1.4, d: 14, color: 0x1c1917, trim: 0x22c55e },
+      { kind: 'box', surface: 'boost', boostForce: 25, x: 0, y: 20.6, z: -273, w: 16, h: 1.4, d: 26, rx: 0.34, color: SURFACE_COLORS.boost },
+      // Crater Summit Finish
+      { kind: 'box', surface: 'finish', x: 0, y: 25.5, z: -302, w: 28, h: 1.8, d: 26, color: SURFACE_COLORS.finish, trim: 0xfbbf24 },
+    ];
+
+    const hazards = [
+      // 1/3 Tengah: Periodic geysers with clear warning + Parabolic magma balls with target shadows
+      { kind: 'geyser', x: -3.5, y: 9.3, z: -127, radius: 2.1, height: 11, period: 4.8, phase: 0.0, warnDuration: 1.1, eruptDuration: 1.4, knockPower: 16 },
+      { kind: 'geyser', x: 3.5, y: 9.3, z: -144, radius: 2.1, height: 11, period: 4.8, phase: 2.4, warnDuration: 1.1, eruptDuration: 1.4, knockPower: 16 },
+      { kind: 'magma_ball', x: -26, y: 2.0, z: -132, targetPos: [-2.5, 9.35, -135], radius: 1.3, period: 3.8, phase: 0.4, apexHeight: 14, knockPower: 15 },
+      { kind: 'magma_ball', x: 26, y: 2.0, z: -140, targetPos: [2.5, 9.35, -141], radius: 1.3, period: 3.8, phase: 2.3, apexHeight: 14, knockPower: 15 },
+      // 1/3 Akhir: Geysers flanking the collapsing bridges + summit magma ball
+      { kind: 'geyser', x: 4.2, y: 15.1, z: -219, radius: 1.9, height: 10, period: 4.4, phase: 1.0, warnDuration: 1.1, eruptDuration: 1.3, knockPower: 15 },
+      { kind: 'geyser', x: -4.2, y: 15.5, z: -233, radius: 1.9, height: 10, period: 4.4, phase: 3.2, warnDuration: 1.1, eruptDuration: 1.3, knockPower: 15 },
+    ];
+
+    const checkpoints = [
+      { x: 0, y: 4.5, z: -84, yaw: 0, label: 'Checkpoint 1' },
+      { x: 0, y: 14.7, z: -184, yaw: 0, label: 'Checkpoint 2' },
+      { x: 0, y: 16.5, z: -252, yaw: 0, label: 'Checkpoint 3' },
+    ];
+
+    const coins = [
+      { x: 0, y: 1.4, z: -16 }, { x: 0, y: 5.2, z: -48 }, { x: 0, y: 5.2, z: -65 },
+      { x: 0, y: 8.0, z: -106 }, { x: 0, y: 10.6, z: -136 },
+      { x: 0, y: 15.6, z: -203 }, { x: -4.2, y: 16.2, z: -219 }, { x: 4.2, y: 16.6, z: -228 },
+      { x: 0, y: 22.8, z: -273 }, { x: 0, y: 27.5, z: -292 },
+    ];
+
+    const itemCrates = [
+      { x: -4.0, y: 5.2, z: -81 },
+      { x: 4.0, y: 5.2, z: -81 },
+      { x: 0, y: 15.5, z: -181 },
+      { x: 0, y: 17.3, z: -249 },
+    ];
+
+    const waypoints = [
+      { x: 0, y: 0.2, z: -12, boost: true },
+      { x: 0, y: 4.3, z: -48 },
+      { x: 0, y: 4.4, z: -65, jump: true },
+      { x: 0, y: 4.5, z: -84 },
+      { x: -1.5, y: 6.8, z: -106, boost: true },
+      { x: 0, y: 9.3, z: -136 },
+      { x: 0, y: 12.1, z: -164, boost: true },
+      { x: 0, y: 14.7, z: -184 },
+      { x: 0, y: 14.8, z: -203 },
+      { x: -4.0, y: 15.2, z: -219, jump: true },
+      { x: 4.0, y: 15.6, z: -228, jump: true },
+      { x: 0, y: 16.0, z: -238, jump: true },
+      { x: 0, y: 16.5, z: -252 },
+      { x: 0, y: 21.5, z: -273, boost: true, jump: true },
+      { x: 0, y: 26.4, z: -300 },
+    ];
+
+    return {
+      id: 'lavacaldera',
+      name: 'Lava Caldera',
+      difficulty: 'Ekstrem',
+      subtitle: 'Batu basalt retak runtuh, kolam lava, geyser & bola magma kawah.',
+      theme: 'caldera',
+      skyTop: 0x1c0a09,
+      skyMid: 0x7c2d12,
+      skyBottom: 0xd97706,
+      fogColor: 0x451a03,
+      ocean: false,
+      startPos: { x: 0, y: 0.6, z: 5 },
+      startYaw: 0,
+      fallLimitY: -12,
+      finishCenter: { x: 0, y: 26.5, z: -302 },
+      finishRadius: 11,
+      targetHeight: 27,
+      platforms,
+      hazards,
+      checkpoints,
+      coins,
+      itemCrates,
+      waypoints,
+    };
+  }
+
+  const COURSE_BUILDERS = [
+    buildSkywardCourse,
+    buildNeonFactoryCourse,
+    buildSummitGauntletCourse,
+    buildVolcanoSpireCourse,
+    buildLavaCalderaCourse,
+  ];
 
   function getCourseList() {
     return COURSE_BUILDERS.map((fn) => fn());
@@ -672,10 +793,34 @@
     return tex;
   }
 
+  function createLavaTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#facc15';
+    for (let y = 0; y < 128; y += 32) {
+      for (let x = 0; x < 128; x += 32) {
+        ctx.beginPath();
+        ctx.arc(x + ((y / 32) % 2) * 16, y + 14, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 3);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
   class CourseWorld {
-    constructor(scene, enableShadow) {
+    constructor(scene, enableShadow, maxAmbientParticles) {
       this.scene = scene;
       this.enableShadow = enableShadow;
+      this.maxAmbientParticles = maxAmbientParticles || 80;
       this.group = new THREE.Group();
       scene.add(this.group);
 
@@ -688,8 +833,11 @@
       this.decorClouds = [];
       this.decorRings = [];
       this.decorDrones = [];
+      this.ashInstanced = null;
+      this.ashData = [];
       this.oceanTex = createOceanTexture();
       this.oceanNormalTex = createOceanNormalTexture();
+      this.lavaTex = createLavaTexture();
       this.tileTex = createToyTileTexture();
       this.sunGlowTex = createGlowSpriteTexture('rgba(255, 251, 235, 0.95)', 'rgba(253, 224, 71, 0.35)');
       this.cyanGlowTex = createGlowSpriteTexture('rgba(224, 242, 254, 0.9)', 'rgba(56, 189, 248, 0.35)');
@@ -712,15 +860,17 @@
       this.decorClouds = [];
       this.decorRings = [];
       this.decorDrones = [];
+      this.ashInstanced = null;
+      this.ashData = [];
     }
 
     load(courseDef) {
       this.clear();
       this.def = courseDef;
 
-      // Sky Dome & Fog (rich sunset gradient with light fog so track stays colorful)
+      // Sky Dome & Fog (thin volcanic fog for caldera, crisp light fog otherwise)
       this.scene.background = new THREE.Color(courseDef.skyBottom);
-      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, 0.0014);
+      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, courseDef.theme === 'caldera' ? 0.0022 : 0.0014);
 
       const skyGeo = new THREE.SphereGeometry(330, 24, 16);
       const skyMat = new THREE.MeshBasicMaterial({
@@ -733,25 +883,83 @@
       skyDome.position.set(0, 18, -145);
       this.group.add(skyDome);
 
-      // Glowing Sun Disc & Halo in Horizon
-      const sunOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(14, 20, 16),
-        new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
-      );
-      sunOrb.position.set(58, 72, -395);
-      this.group.add(sunOrb);
-      const sunHalo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.sunGlowTex,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        })
-      );
-      sunHalo.scale.set(92, 92, 1);
-      sunHalo.position.copy(sunOrb.position);
-      this.group.add(sunHalo);
+      if (courseDef.theme === 'caldera') {
+        // Volcanic Caldera Floor (obsidian + deep magma glow, zero water)
+        const calderaFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(720, 720),
+          new THREE.MeshStandardMaterial({
+            map: this.lavaTex,
+            color: 0x7c2d12,
+            emissive: 0x9a3412,
+            emissiveIntensity: 0.45,
+            roughness: 0.75,
+          })
+        );
+        calderaFloor.rotation.x = -Math.PI / 2;
+        calderaFloor.position.set(0, -11.5, -145);
+        this.group.add(calderaFloor);
+
+        // InstancedMesh: Repeated basalt volcanic pillars/spires around the caldera
+        const spireCount = 44;
+        const spireGeo = new THREE.CylinderGeometry(1.4, 3.8, 18, 7);
+        const spireMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85, metalness: 0.1 });
+        const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < spireCount; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          dummy.position.set(
+            side * (24 + (i % 4) * 11),
+            -6 + (i % 3) * 4,
+            10 - i * 8
+          );
+          dummy.scale.set(0.8 + (i % 3) * 0.4, 0.7 + (i % 5) * 0.35, 0.8 + (i % 3) * 0.4);
+          dummy.rotation.y = i * 0.7;
+          dummy.updateMatrix();
+          spireInst.setMatrixAt(i, dummy.matrix);
+        }
+        spireInst.instanceMatrix.needsUpdate = true;
+        this.group.add(spireInst);
+
+        // InstancedMesh: Rising volcanic ash & glowing ember particles (capped by graphics quality)
+        const ashCount = Math.max(20, this.maxAmbientParticles || 64);
+        const ashGeo = new THREE.SphereGeometry(0.18, 6, 5);
+        const ashMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+        const ashInst = new THREE.InstancedMesh(ashGeo, ashMat, ashCount);
+        for (let i = 0; i < ashCount; i++) {
+          const x = (Math.random() - 0.5) * 56;
+          const y = -6 + Math.random() * 40;
+          const z = 10 - Math.random() * 320;
+          const speed = 1.5 + Math.random() * 2.5;
+          this.ashData.push({ x, y, z, speed, phase: Math.random() * 6.28, scale: 0.6 + Math.random() * 0.9 });
+          dummy.position.set(x, y, z);
+          dummy.scale.setScalar(this.ashData[i].scale);
+          dummy.updateMatrix();
+          ashInst.setMatrixAt(i, dummy.matrix);
+        }
+        ashInst.instanceMatrix.needsUpdate = true;
+        this.ashInstanced = ashInst;
+        this.group.add(ashInst);
+      } else {
+        // Glowing Sun Disc & Halo in Horizon for non-caldera arenas
+        const sunOrb = new THREE.Mesh(
+          new THREE.SphereGeometry(14, 20, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false })
+        );
+        sunOrb.position.set(58, 72, -395);
+        this.group.add(sunOrb);
+        const sunHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.sunGlowTex,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+          })
+        );
+        sunHalo.scale.set(92, 92, 1);
+        sunHalo.position.copy(sunOrb.position);
+        this.group.add(sunHalo);
+      }
 
       // Sunny Turquoise Ocean, Sand Islands & Palm Trees (4Wheel Challenge signature beach bay)
       if (courseDef.ocean) {
@@ -833,62 +1041,63 @@
         });
       }
 
-      // Floating 4Wheel Challenge Hot Air Balloons & Sky Drones
-      const balloonColors = [0xf43f5e, 0xfbbf24, 0x06b6d4, 0x22c55e, 0xa855f7, 0xf97316];
-      const bSphereGeo = new THREE.SphereGeometry(3.4, 20, 16);
-      const bStripeGeo = new THREE.TorusGeometry(3.38, 0.28, 10, 24);
-      const bBasketGeo = createRoundedBoxGeometry(1.5, 1.2, 1.5, 0.3, 0.1);
-      const basketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
-      const ropeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+      // Floating Balloons & Drones (skip balloons/drones inside volcanic caldera)
+      if (courseDef.theme !== 'caldera') {
+        const balloonColors = [0xf43f5e, 0xfbbf24, 0x06b6d4, 0x22c55e, 0xa855f7, 0xf97316];
+        const bSphereGeo = new THREE.SphereGeometry(3.4, 20, 16);
+        const bStripeGeo = new THREE.TorusGeometry(3.38, 0.28, 10, 24);
+        const bBasketGeo = createRoundedBoxGeometry(1.5, 1.2, 1.5, 0.3, 0.1);
+        const basketMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+        const ropeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
 
-      for (let i = 0; i < 10; i++) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const col = balloonColors[i % balloonColors.length];
-        const balloon = new THREE.Group();
-        const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 });
-        const wMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+        for (let i = 0; i < 10; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const col = balloonColors[i % balloonColors.length];
+          const balloon = new THREE.Group();
+          const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 });
+          const wMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
 
-        const hull = new THREE.Mesh(bSphereGeo, bMat);
-        hull.scale.set(1, 1.18, 1);
-        balloon.add(hull);
+          const hull = new THREE.Mesh(bSphereGeo, bMat);
+          hull.scale.set(1, 1.18, 1);
+          balloon.add(hull);
 
-        const stripe = new THREE.Mesh(bStripeGeo, wMat);
-        stripe.rotation.x = Math.PI / 2;
-        balloon.add(stripe);
+          const stripe = new THREE.Mesh(bStripeGeo, wMat);
+          stripe.rotation.x = Math.PI / 2;
+          balloon.add(stripe);
 
-        const basket = new THREE.Mesh(bBasketGeo, basketMat);
-        basket.position.y = -5.6;
-        balloon.add(basket);
+          const basket = new THREE.Mesh(bBasketGeo, basketMat);
+          basket.position.y = -5.6;
+          balloon.add(basket);
 
-        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8), ropeMat);
-        cord.position.set(-0.45, -4.3, 0);
-        balloon.add(cord);
-        const cordR = cord.clone();
-        cordR.position.x = 0.45;
-        balloon.add(cordR);
+          const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8), ropeMat);
+          cord.position.set(-0.45, -4.3, 0);
+          balloon.add(cord);
+          const cordR = cord.clone();
+          cordR.position.x = 0.45;
+          balloon.add(cordR);
 
-        balloon.position.set(side * (28 + (i % 3) * 14), 16 + (i % 4) * 7, -18 - i * 28);
-        this.group.add(balloon);
-        this.decorRings.push({ mesh: balloon, baseY: balloon.position.y, phase: i * 0.85, spinY: 0.18 });
-      }
+          balloon.position.set(side * (28 + (i % 3) * 14), 16 + (i % 4) * 7, -18 - i * 28);
+          this.group.add(balloon);
+          this.decorRings.push({ mesh: balloon, baseY: balloon.position.y, phase: i * 0.85, spinY: 0.18 });
+        }
 
-      // Cute Floating Sky Drones (seen in 4Wheel Challenge screenshots!)
-      const droneBodyMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.28 });
-      const droneRotorMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
-      for (let i = 0; i < 4; i++) {
-        const drone = new THREE.Group();
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), droneBodyMat);
-        pod.scale.set(1.2, 0.75, 1.2);
-        drone.add(pod);
-        [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach((pos) => {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), droneRotorMat);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.set(pos[0], 0.35, pos[1]);
-          drone.add(ring);
-        });
-        drone.position.set((i % 2 === 0 ? -1 : 1) * 18, 12 + i * 5, -45 - i * 55);
-        this.group.add(drone);
-        this.decorDrones.push({ mesh: drone, baseX: drone.position.x, baseY: drone.position.y, phase: i * 1.4 });
+        const droneBodyMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.28 });
+        const droneRotorMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+        for (let i = 0; i < 4; i++) {
+          const drone = new THREE.Group();
+          const pod = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), droneBodyMat);
+          pod.scale.set(1.2, 0.75, 1.2);
+          drone.add(pod);
+          [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].forEach((pos) => {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), droneRotorMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.set(pos[0], 0.35, pos[1]);
+            drone.add(ring);
+          });
+          drone.position.set((i % 2 === 0 ? -1 : 1) * 18, 12 + i * 5, -45 - i * 55);
+          this.group.add(drone);
+          this.decorDrones.push({ mesh: drone, baseX: drone.position.x, baseY: drone.position.y, phase: i * 1.4 });
+        }
       }
 
       // Decorative fluffy spherical clouds floating in background
@@ -979,6 +1188,23 @@
             transparent: true,
             opacity: 0.92,
             roughness: 0.2,
+          });
+        } else if (def.surface === 'lava') {
+          mat = new THREE.MeshStandardMaterial({
+            map: this.lavaTex,
+            color: 0xf97316,
+            emissive: 0xea580c,
+            emissiveIntensity: 0.75,
+            roughness: 0.25,
+          });
+        } else if (def.kind === 'collapse') {
+          mat = new THREE.MeshStandardMaterial({
+            map: this.tileTex,
+            color: def.color || 0x57534e,
+            emissive: 0x000000,
+            emissiveIntensity: 0,
+            roughness: 0.65,
+            envMapIntensity: 0.25,
           });
         } else if (def.surface === 'finish') {
           mat = new THREE.MeshStandardMaterial({
@@ -1142,6 +1368,61 @@
           );
           belt.rotation.x = Math.PI / 2;
           group.add(belt);
+        } else if (hz.kind === 'geyser') {
+          const ringMat = new THREE.MeshStandardMaterial({
+            color: 0x9a3412,
+            emissive: 0xea580c,
+            emissiveIntensity: 0.25,
+            roughness: 0.35,
+          });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(hz.radius * 0.92, 0.32, 12, 24), ringMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.08;
+          group.add(ring);
+
+          const pillarMat = new THREE.MeshStandardMaterial({
+            color: 0xf97316,
+            emissive: 0xfacc15,
+            emissiveIntensity: 0.85,
+            transparent: true,
+            opacity: 0.88,
+            roughness: 0.2,
+          });
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(hz.radius * 0.65, hz.radius * 0.9, hz.height, 16),
+            pillarMat
+          );
+          pillar.visible = false;
+          group.add(pillar);
+          group.userData.ring = ring;
+          group.userData.pillar = pillar;
+        } else if (hz.kind === 'magma_ball') {
+          const ball = new THREE.Mesh(
+            new THREE.SphereGeometry(hz.radius, 18, 14),
+            new THREE.MeshStandardMaterial({
+              color: 0xf97316,
+              emissive: 0xef4444,
+              emissiveIntensity: 0.85,
+              roughness: 0.25,
+            })
+          );
+          ball.castShadow = this.enableShadow;
+          group.add(ball);
+
+          const shadowMesh = new THREE.Mesh(
+            new THREE.RingGeometry(0.4, hz.radius * 1.25, 22),
+            new THREE.MeshBasicMaterial({
+              color: 0xef4444,
+              transparent: true,
+              opacity: 0.55,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            })
+          );
+          shadowMesh.rotation.x = -Math.PI / 2;
+          shadowMesh.position.set(hz.targetPos.x, hz.targetPos.y + 0.08, hz.targetPos.z);
+          this.group.add(shadowMesh);
+          hz.shadowMesh = shadowMesh;
         }
 
         hz.mesh = group;
@@ -1392,6 +1673,21 @@
       this.oceanTex.offset.y += 0.05 * dt;
       this.oceanNormalTex.offset.x -= 0.09 * dt;
       this.oceanNormalTex.offset.y += 0.06 * dt;
+      this.lavaTex.offset.y -= 0.45 * dt;
+
+      if (this.ashInstanced && this.ashData.length > 0) {
+        const dummy = this._ashDummy || (this._ashDummy = new THREE.Object3D());
+        for (let i = 0; i < this.ashData.length; i++) {
+          const a = this.ashData[i];
+          a.y += a.speed * dt;
+          if (a.y > 38) a.y = -8;
+          dummy.position.set(a.x + Math.sin(simTime * 1.3 + a.phase) * 0.9, a.y, a.z);
+          dummy.scale.setScalar(a.scale);
+          dummy.updateMatrix();
+          this.ashInstanced.setMatrixAt(i, dummy.matrix);
+        }
+        this.ashInstanced.instanceMatrix.needsUpdate = true;
+      }
       for (let i = 0; i < this.coins.length; i++) {
         const coin = this.coins[i];
         if (!coin.collected) {

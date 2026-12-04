@@ -69,8 +69,19 @@
       this.conveyorSpeed = def.conveyorSpeed || 8.5;
       this.blinkPeriod = def.blinkPeriod || 3.6;
       this.blinkOffset = def.blinkOffset || 0;
+      this.collapseDelay = def.collapseDelay || 0.75;
+      this.respawnDelay = def.respawnDelay || 3.2;
+      this.collapseState = 'solid'; // 'solid' | 'cracking' | 'collapsed'
+      this.collapseTimer = 0;
       this.active = true;
       this.mesh = null;
+    }
+
+    triggerCollapse() {
+      if (this.kind === 'collapse' && this.collapseState === 'solid') {
+        this.collapseState = 'cracking';
+        this.collapseTimer = this.collapseDelay;
+      }
     }
 
     update(simTime, dt) {
@@ -133,6 +144,41 @@
         }
       }
 
+      if (this.kind === 'collapse') {
+        if (this.collapseState === 'cracking') {
+          this.collapseTimer -= dt;
+          this.pos.set(
+            this.basePos.x + Math.sin(simTime * 55) * 0.14,
+            this.basePos.y - 0.06,
+            this.basePos.z + Math.cos(simTime * 48) * 0.1
+          );
+          if (this.mesh && this.mesh.material && this.mesh.material.emissive) {
+            this.mesh.material.emissive.setHex(0xea580c);
+            this.mesh.material.emissiveIntensity = 0.55 + Math.sin(simTime * 30) * 0.3;
+          }
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'collapsed';
+            this.collapseTimer = this.respawnDelay;
+            this.active = false;
+            if (this.mesh) this.mesh.visible = false;
+          }
+        } else if (this.collapseState === 'collapsed') {
+          this.collapseTimer -= dt;
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'solid';
+            this.active = true;
+            this.pos.copy(this.basePos);
+            if (this.mesh) {
+              this.mesh.visible = true;
+              if (this.mesh.material && this.mesh.material.emissive) {
+                this.mesh.material.emissive.setHex(0x000000);
+                this.mesh.material.emissiveIntensity = 0;
+              }
+            }
+          }
+        }
+      }
+
       if (this.mesh) {
         this.mesh.position.copy(this.pos);
         this.mesh.quaternion.copy(this.quat);
@@ -155,6 +201,20 @@
       this.moveAmp = def.moveAmp ? new THREE.Vector3(def.moveAmp[0], def.moveAmp[1], def.moveAmp[2]) : null;
       this.color = def.color || 0xec4899;
 
+      // Geyser & Magma Ball parameters
+      this.period = def.period || 4.6;
+      this.warnDuration = def.warnDuration || 1.1;
+      this.eruptDuration = def.eruptDuration || 1.4;
+      this.height = def.height || 10.5;
+      this.geyserState = 'idle'; // 'idle' | 'warning' | 'erupting'
+
+      this.targetPos = def.targetPos
+        ? new THREE.Vector3(def.targetPos[0], def.targetPos[1], def.targetPos[2])
+        : this.origin.clone();
+      this.apexHeight = def.apexHeight || 13;
+      this.active = true;
+      this.shadowMesh = null;
+
       this.angle = 0;
       this.angVel = 0;
       this.headPos = this.origin.clone();
@@ -175,7 +235,42 @@
         } else {
           this.headPos.copy(this.origin);
         }
-        if (this.mesh) {
+        if (this.kind === 'collapse') {
+        if (this.collapseState === 'cracking') {
+          this.collapseTimer -= dt;
+          this.pos.set(
+            this.basePos.x + Math.sin(simTime * 55) * 0.14,
+            this.basePos.y - 0.06,
+            this.basePos.z + Math.cos(simTime * 48) * 0.1
+          );
+          if (this.mesh && this.mesh.material && this.mesh.material.emissive) {
+            this.mesh.material.emissive.setHex(0xea580c);
+            this.mesh.material.emissiveIntensity = 0.55 + Math.sin(simTime * 30) * 0.3;
+          }
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'collapsed';
+            this.collapseTimer = this.respawnDelay;
+            this.active = false;
+            if (this.mesh) this.mesh.visible = false;
+          }
+        } else if (this.collapseState === 'collapsed') {
+          this.collapseTimer -= dt;
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'solid';
+            this.active = true;
+            this.pos.copy(this.basePos);
+            if (this.mesh) {
+              this.mesh.visible = true;
+              if (this.mesh.material && this.mesh.material.emissive) {
+                this.mesh.material.emissive.setHex(0x000000);
+                this.mesh.material.emissiveIntensity = 0;
+              }
+            }
+          }
+        }
+      }
+
+      if (this.mesh) {
           this.mesh.position.copy(this.headPos);
           this.mesh.rotation.y = simTime * 1.4 + this.phase;
         }
@@ -186,7 +281,42 @@
         const dz = Math.sin(this.angle) * (this.length * 0.5);
         this.segA.set(this.origin.x - dx, this.origin.y, this.origin.z - dz);
         this.segB.set(this.origin.x + dx, this.origin.y, this.origin.z + dz);
-        if (this.mesh) {
+        if (this.kind === 'collapse') {
+        if (this.collapseState === 'cracking') {
+          this.collapseTimer -= dt;
+          this.pos.set(
+            this.basePos.x + Math.sin(simTime * 55) * 0.14,
+            this.basePos.y - 0.06,
+            this.basePos.z + Math.cos(simTime * 48) * 0.1
+          );
+          if (this.mesh && this.mesh.material && this.mesh.material.emissive) {
+            this.mesh.material.emissive.setHex(0xea580c);
+            this.mesh.material.emissiveIntensity = 0.55 + Math.sin(simTime * 30) * 0.3;
+          }
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'collapsed';
+            this.collapseTimer = this.respawnDelay;
+            this.active = false;
+            if (this.mesh) this.mesh.visible = false;
+          }
+        } else if (this.collapseState === 'collapsed') {
+          this.collapseTimer -= dt;
+          if (this.collapseTimer <= 0) {
+            this.collapseState = 'solid';
+            this.active = true;
+            this.pos.copy(this.basePos);
+            if (this.mesh) {
+              this.mesh.visible = true;
+              if (this.mesh.material && this.mesh.material.emissive) {
+                this.mesh.material.emissive.setHex(0x000000);
+                this.mesh.material.emissiveIntensity = 0;
+              }
+            }
+          }
+        }
+      }
+
+      if (this.mesh) {
           this.mesh.rotation.y = -this.angle;
         }
       } else if (this.kind === 'pendulum') {
@@ -207,6 +337,75 @@
             this.origin.z + Math.sin(this.angle) * this.length
           );
           if (this.mesh) this.mesh.rotation.x = -this.angle;
+        }
+      } else if (this.kind === 'geyser') {
+        const cyc = ((simTime + this.phase) % this.period + this.period) % this.period;
+        const warnStart = this.period - this.warnDuration - this.eruptDuration;
+        const eruptStart = this.period - this.eruptDuration;
+        if (cyc >= eruptStart) {
+          this.geyserState = 'erupting';
+        } else if (cyc >= warnStart) {
+          this.geyserState = 'warning';
+        } else {
+          this.geyserState = 'idle';
+        }
+        if (this.mesh) {
+          const ring = this.mesh.userData.ring;
+          const pillar = this.mesh.userData.pillar;
+          if (ring) {
+            if (this.geyserState === 'warning') {
+              const pulse = 1 + Math.sin(simTime * 28) * 0.18;
+              ring.scale.set(pulse, pulse, 1);
+              ring.material.color.setHex(0xfacc15);
+              ring.material.emissiveIntensity = 0.85;
+            } else if (this.geyserState === 'erupting') {
+              ring.scale.set(1.25, 1.25, 1);
+              ring.material.color.setHex(0xf97316);
+              ring.material.emissiveIntensity = 1.0;
+            } else {
+              ring.scale.set(1, 1, 1);
+              ring.material.color.setHex(0x9a3412);
+              ring.material.emissiveIntensity = 0.25;
+            }
+          }
+          if (pillar) {
+            if (this.geyserState === 'erupting') {
+              pillar.visible = true;
+              const grow = Math.min(1, (cyc - eruptStart) / 0.18);
+              pillar.scale.set(1 + Math.sin(simTime * 35) * 0.08, grow, 1 + Math.cos(simTime * 35) * 0.08);
+              pillar.position.y = (this.height * grow) * 0.5;
+            } else {
+              pillar.visible = false;
+            }
+          }
+        }
+      } else if (this.kind === 'magma_ball') {
+        const cyc = ((simTime + this.phase) % this.period + this.period) % this.period;
+        const u = cyc / this.period;
+        const flightShare = 0.68;
+        if (u <= flightShare) {
+          const t = u / flightShare;
+          this.active = true;
+          const x = lerp(this.origin.x, this.targetPos.x, t);
+          const z = lerp(this.origin.z, this.targetPos.z, t);
+          const y = lerp(this.origin.y, this.targetPos.y, t) + 4 * this.apexHeight * t * (1 - t);
+          this.headPos.set(x, y, z);
+          if (this.mesh) {
+            this.mesh.visible = true;
+            this.mesh.position.copy(this.headPos);
+            this.mesh.rotation.x += 0.08;
+            this.mesh.rotation.y += 0.06;
+          }
+          if (this.shadowMesh) {
+            this.shadowMesh.visible = true;
+            const s = 0.35 + t * 0.85;
+            this.shadowMesh.scale.set(s, s, 1);
+            this.shadowMesh.material.opacity = 0.25 + t * 0.55;
+          }
+        } else {
+          this.active = false;
+          if (this.mesh) this.mesh.visible = false;
+          if (this.shadowMesh) this.shadowMesh.visible = false;
         }
       }
     }
@@ -354,6 +553,8 @@
           } else {
             gp.seesawTorque += clamp(TEMP_V1.z * 1.45, -6, 6);
           }
+        } else if (gp.kind === 'collapse') {
+          gp.triggerCollapse();
         }
       }
 
@@ -415,6 +616,10 @@
           maxSpd *= 0.56;
           accel *= 0.65;
           rollDrag = 6.2;
+        } else if (this.surface === 'lava') {
+          maxSpd *= 0.36;
+          accel *= 0.45;
+          rollDrag = 8.5;
         }
       }
 
@@ -591,7 +796,17 @@
 
       // Surface triggers upon grounding
       if (this.grounded && this.groundPlatform) {
-        if (this.surface === 'conveyor') {
+        if (this.surface === 'lava') {
+          if (this.knockCooldown <= 0) {
+            this.vel.y = Math.max(this.vel.y, 10.5);
+            this.vel.x *= 0.55;
+            this.vel.z *= 0.55;
+            this.grounded = false;
+            this.squash = 1.26;
+            this.knockCooldown = 0.55;
+            if (this.onEvent) this.onEvent('lava');
+          }
+        } else if (this.surface === 'conveyor') {
           const pushDir = TEMP_V1.set(0, 0, -1).applyQuaternion(this.groundPlatform.quat);
           pushDir.y = 0;
           if (pushDir.lengthSq() > 0.01) {
@@ -699,6 +914,38 @@
               this.squash = 1.28;
               this.knockCooldown = 0.25;
               if (this.onEvent) this.onEvent('bumper');
+              break;
+            }
+          } else if (h.kind === 'geyser' && h.geyserState === 'erupting') {
+            const dx = sphereCenter.x - h.origin.x;
+            const dz = sphereCenter.z - h.origin.z;
+            const hitRad = this.radius + h.radius;
+            if (
+              dx * dx + dz * dz < hitRad * hitRad &&
+              this.pos.y >= h.origin.y - 0.8 &&
+              this.pos.y <= h.origin.y + h.height
+            ) {
+              this.vel.y = Math.max(this.vel.y, h.knockPower);
+              this.grounded = false;
+              this.tumbleTimer = 0.32;
+              this.knockCooldown = 0.55;
+              if (this.onEvent) this.onEvent('lava');
+              break;
+            }
+          } else if (h.kind === 'magma_ball' && h.active) {
+            const hitRad = this.radius + h.radius;
+            if (sphereCenter.distanceToSquared(h.headPos) < hitRad * hitRad) {
+              TEMP_DELTA.subVectors(sphereCenter, h.headPos);
+              TEMP_DELTA.y = 0;
+              if (TEMP_DELTA.lengthSq() < 1e-4) TEMP_DELTA.set(1, 0, 0);
+              TEMP_DELTA.normalize();
+              this.vel.x = TEMP_DELTA.x * h.knockPower;
+              this.vel.z = TEMP_DELTA.z * h.knockPower;
+              this.vel.y = Math.max(this.vel.y, 10.5);
+              this.grounded = false;
+              this.tumbleTimer = 0.55;
+              this.knockCooldown = 0.6;
+              if (this.onEvent) this.onEvent('hit');
               break;
             }
           }

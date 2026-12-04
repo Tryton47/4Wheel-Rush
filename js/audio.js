@@ -163,6 +163,14 @@
           leadType: 'sawtooth',
           bassType: 'sawtooth',
         },
+        // Arena 5 (Lava Caldera): Heavy Volcanic C-Minor Drum & Synth Climb
+        lavacaldera: {
+          stepMs: 98,
+          bass: [98.0, 0, 98.0, 146.83, 110.0, 0, 110.0, 146.83, 130.81, 0, 130.81, 164.81, 146.83, 130.81, 116.54, 98.0],
+          lead: [392.0, 466.16, 587.33, 0, 523.25, 466.16, 392.0, 0, 466.16, 587.33, 783.99, 0, 698.46, 587.33, 523.25, 466.16],
+          leadType: 'square',
+          bassType: 'sawtooth',
+        },
       };
 
       const tr = tracks[courseId] || tracks.skyward;
@@ -328,6 +336,11 @@
     playHit() {
       this._noiseBurst(0.14, 950, 'bandpass', 0.18, 0);
       this._tone(240, 62, 0.2, 'sawtooth', 0.18, 0);
+    }
+
+    playLavaSizzle() {
+      this._noiseBurst(0.22, 2600, 'highpass', 0.16, 0);
+      this._tone(320, 120, 0.2, 'sawtooth', 0.14, 0);
     }
 
     playFall() {

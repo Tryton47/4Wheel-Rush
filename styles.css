@@ -29,6 +29,8 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  height: -webkit-fill-available;
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
@@ -41,7 +43,9 @@ body {
 #app {
   position: relative;
   width: 100%;
+  height: 100%;
   height: 100dvh;
+  height: -webkit-fill-available;
   overflow: hidden;
   touch-action: none;
 }

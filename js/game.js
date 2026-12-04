@@ -140,6 +140,7 @@
         menuScreen: q('menu-screen'),
         menuCoins: q('menu-coins'),
         btnMuteMenu: q('btn-mute-menu'),
+        btnFullscreenMenu: q('btn-fullscreen-menu'),
         courseList: q('course-list'),
         modeDesc: q('mode-desc'),
         menuRigName: q('menu-rig-name'),
@@ -163,6 +164,7 @@
         hudCombo: q('hud-combo'),
         hudToast: q('hud-toast'),
         hudCoins: q('hud-coins'),
+        btnFullscreen: q('btn-fullscreen'),
         btnRespawn: q('btn-respawn'),
         btnMuteHud: q('btn-mute-hud'),
         btnPause: q('btn-pause'),
@@ -221,14 +223,67 @@
       this.modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
     }
 
+    _getQualityConfig() {
+      const q = this.save.quality || 'high';
+      const isSmallOrTouch = this.isTouchDevice || global.innerWidth <= 900;
+      const dpr = global.devicePixelRatio || 1;
+
+      if (q === 'low') {
+        return {
+          mode: 'low',
+          enableShadow: false,
+          antialias: false,
+          pixelRatio: 1.0,
+          particleCount: 45,
+          maxWorldParticles: 32,
+        };
+      }
+      if (q === 'balanced') {
+        return {
+          mode: 'balanced',
+          enableShadow: false,
+          antialias: false,
+          pixelRatio: Math.min(dpr, isSmallOrTouch ? 1.15 : 1.25),
+          particleCount: 80,
+          maxWorldParticles: 64,
+        };
+      }
+      return {
+        mode: 'high',
+        enableShadow: true,
+        antialias: true,
+        pixelRatio: Math.min(dpr, isSmallOrTouch ? 1.45 : 1.75),
+        particleCount: 140,
+        maxWorldParticles: 110,
+      };
+    }
+
+    _toggleFullscreen(forceEnter) {
+      const docEl = document.documentElement;
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (forceEnter && isFs) return;
+      try {
+        if (!isFs) {
+          if (docEl.requestFullscreen) docEl.requestFullscreen().catch(() => {});
+          else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        } else if (!forceEnter) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      } catch (_e) {
+        // Ignore browsers blocking fullscreen
+      }
+    }
+
     _initThree() {
-      const highQ = this.save.quality !== 'balanced';
+      const qCfg = this._getQualityConfig();
+      const highQ = qCfg.enableShadow;
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.el.canvas,
-        antialias: highQ,
+        antialias: qCfg.antialias,
         powerPreference: 'high-performance',
       });
-      this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, highQ ? 1.75 : 1.25));
+      this.renderer.setPixelRatio(qCfg.pixelRatio);
       this.renderer.setSize(global.innerWidth, global.innerHeight, false);
       this.renderer.shadowMap.enabled = highQ;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -300,8 +355,8 @@
       rimLight.position.set(-24, 18, -22);
       this.scene.add(rimLight);
 
-      this.world = new FourWheel.courses.CourseWorld(this.scene, highQ);
-      this.particles = new FourWheel.wheelchair.ParticleSystem(this.scene, highQ ? 140 : 80);
+      this.world = new FourWheel.courses.CourseWorld(this.scene, highQ, qCfg.maxWorldParticles);
+      this.particles = new FourWheel.wheelchair.ParticleSystem(this.scene, qCfg.particleCount);
 
       this.camPos = new THREE.Vector3(0, 6, 14);
       this.camLook = new THREE.Vector3(0, 2, -6);
@@ -325,6 +380,7 @@
       const h = global.innerHeight;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(this._getQualityConfig().pixelRatio);
       this.renderer.setSize(w, h, false);
       this._updateTouchVisibility();
     }
@@ -380,12 +436,14 @@
 
       this.el.btnPlay.addEventListener('click', () => {
         unlockAudio();
+        if (this.isTouchDevice) this._toggleFullscreen(true);
         this.startRace(false);
       });
 
       if (this.el.btnDaily) {
         this.el.btnDaily.addEventListener('click', () => {
           unlockAudio();
+          if (this.isTouchDevice) this._toggleFullscreen(true);
           const daily = this._getDailyChallenge();
           this.selectedCourseIdx = daily.courseIdx;
           this.mode = 'race';
@@ -487,11 +545,25 @@
       this.el.selectQuality.addEventListener('change', () => {
         this.save.quality = this.el.selectQuality.value;
         writeSave(this.save);
-        const highQ = this.save.quality !== 'balanced';
-        this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, highQ ? 1.75 : 1.25));
-        this.renderer.shadowMap.enabled = highQ;
-        this.sunLight.castShadow = highQ;
+        const qCfg = this._getQualityConfig();
+        this.renderer.setPixelRatio(qCfg.pixelRatio);
+        this.renderer.shadowMap.enabled = qCfg.enableShadow;
+        this.sunLight.castShadow = qCfg.enableShadow;
+        if (this.world) {
+          this.world.enableShadow = qCfg.enableShadow;
+          this.world.maxAmbientParticles = qCfg.maxWorldParticles;
+        }
+        if (this.state === 'menu') {
+          this._loadCoursePreview(this.courses[this.selectedCourseIdx]);
+        }
       });
+
+      if (this.el.btnFullscreen) {
+        this.el.btnFullscreen.addEventListener('click', () => this._toggleFullscreen());
+      }
+      if (this.el.btnFullscreenMenu) {
+        this.el.btnFullscreenMenu.addEventListener('click', () => this._toggleFullscreen());
+      }
 
       // In-game buttons
       this.el.btnRespawn.addEventListener('click', () => this._respawnPlayer());
@@ -1026,10 +1098,11 @@
       this.world.load(courseDef);
 
       const rig = FourWheel.wheelchair.getRigDef(this.save.equippedRig);
+      const qCfg = this._getQualityConfig();
       const previewMesh = new FourWheel.wheelchair.WheelchairMesh(
         rig.id,
         this._getColorHex(),
-        this.save.quality !== 'balanced',
+        qCfg.enableShadow,
         this.save.equippedHat
       );
       previewMesh.root.position.set(courseDef.startPos.x, courseDef.startPos.y, courseDef.startPos.z);
@@ -1092,7 +1165,7 @@
       if (this.el.hudCombo) this.el.hudCombo.classList.add('hidden');
       if (this.el.hudGhostGap) this.el.hudGhostGap.classList.add('hidden');
 
-      const highQ = this.save.quality !== 'balanced';
+      const highQ = this._getQualityConfig().enableShadow;
       const playerRig = FourWheel.wheelchair.getRigDef(this.save.equippedRig);
       const playerStats = Object.assign({}, playerRig.stats);
       if (this.dailyModifier) {
@@ -1243,6 +1316,11 @@
         this.cameraShake = Math.max(this.cameraShake, 0.22);
         this.particles.emitBurst(p.pos, 12, [0xec4899, 0xfacc15, 0x38bdf8], 9, 11);
         this._showToast('MEMBAL!');
+      } else if (ev === 'lava') {
+        FourWheel.audio.playLavaSizzle();
+        this.cameraShake = Math.max(this.cameraShake, 0.28);
+        this.particles.emitBurst(p.pos, 14, [0xf97316, 0xfacc15, 0xef4444], 10, 12);
+        this._showToast('PANAS! LAVA!');
       } else if (ev === 'bounce') {
         FourWheel.audio.playBounce();
         this.particles.emitBurst(p.pos, 12, [0xec4899, 0xfef08a], 8, 12);
