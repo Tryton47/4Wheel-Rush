@@ -567,31 +567,63 @@
         if (this.world) {
           this.world.enableShadow = qCfg.enableShadow;
           this.world.maxAmbientParticles = qCfg.maxWorldParticles;
+          this.world.platforms.forEach((p) => {
+            if (p.mesh) {
+              p.mesh.castShadow = qCfg.enableShadow;
+              p.mesh.receiveShadow = qCfg.enableShadow;
+            }
+          });
         }
+        this.racers.forEach((r) => {
+          if (!r.mesh) return;
+          r.mesh.enableShadow = qCfg.enableShadow;
+          r.mesh.root.traverse((obj) => {
+            if (obj.isMesh && obj !== r.mesh.blobShadow && obj !== r.mesh.auraRing) {
+              obj.castShadow = qCfg.enableShadow;
+            }
+          });
+        });
         if (this.state === 'menu') {
           this._loadCoursePreview(this.courses[this.selectedCourseIdx]);
         }
       });
 
       if (this.el.btnFullscreen) {
-        this.el.btnFullscreen.addEventListener('click', () => this._toggleFullscreen());
+        this.el.btnFullscreen.addEventListener('click', () => {
+          unlockAudio();
+          this._toggleFullscreen();
+        });
       }
       if (this.el.btnFullscreenMenu) {
-        this.el.btnFullscreenMenu.addEventListener('click', () => this._toggleFullscreen());
+        this.el.btnFullscreenMenu.addEventListener('click', () => {
+          unlockAudio();
+          this._toggleFullscreen();
+        });
       }
 
       // In-game buttons
-      this.el.btnRespawn.addEventListener('click', () => this._respawnPlayer());
+      this.el.btnRespawn.addEventListener('click', () => {
+        unlockAudio();
+        this._respawnPlayer();
+      });
       this.el.btnPause.addEventListener('click', () => this.togglePause());
-      this.el.hudGadgetSlot.addEventListener('click', () => this._usePlayerGadget());
+      this.el.hudGadgetSlot.addEventListener('click', () => {
+        unlockAudio();
+        this._usePlayerGadget();
+      });
 
       // Pause modal buttons
-      this.el.btnResume.addEventListener('click', () => this.togglePause(false));
+      this.el.btnResume.addEventListener('click', () => {
+        unlockAudio();
+        this.togglePause(false);
+      });
       this.el.btnPauseRespawn.addEventListener('click', () => {
+        unlockAudio();
         this.togglePause(false);
         this._respawnPlayer();
       });
       this.el.btnRestart.addEventListener('click', () => {
+        unlockAudio();
         this.el.pauseModal.classList.add('hidden');
         this.startRace();
       });
@@ -602,10 +634,12 @@
 
       // Result modal buttons
       this.el.btnPlayAgain.addEventListener('click', () => {
+        unlockAudio();
         this.el.resultModal.classList.add('hidden');
         this.startRace();
       });
       this.el.btnNextCourse.addEventListener('click', () => {
+        unlockAudio();
         this.el.resultModal.classList.add('hidden');
         this.selectedCourseIdx = (this.selectedCourseIdx + 1) % this.courses.length;
         this._renderCourseCards();
@@ -642,6 +676,10 @@
         if (e.code === 'Escape' || e.code === 'KeyP') {
           if (!this.el.garageModal.classList.contains('hidden')) {
             this.el.garageModal.classList.add('hidden');
+          } else if (this.el.achievementsModal && !this.el.achievementsModal.classList.contains('hidden')) {
+            this.el.achievementsModal.classList.add('hidden');
+          } else if (this.el.leaderboardModal && !this.el.leaderboardModal.classList.contains('hidden')) {
+            this.el.leaderboardModal.classList.add('hidden');
           } else if (!this.el.controlsModal.classList.contains('hidden')) {
             this.el.controlsModal.classList.add('hidden');
           } else if (this.state === 'playing' || this.state === 'paused') {
