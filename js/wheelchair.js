@@ -256,12 +256,36 @@
       this._buildModel();
     }
 
+    _disposeNode(node) {
+      if (!node) return;
+      const disposedGeos = new Set();
+      const disposedMats = new Set();
+      node.traverse((obj) => {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (!m || disposedMats.has(m)) return;
+            disposedMats.add(m);
+            if (m.map && m.map !== _flameGlowTex) {
+              m.map.dispose();
+            }
+            m.dispose();
+          });
+        }
+      });
+    }
+
     setAppearance(rigId, driverColorHex, hatId) {
       const nextHat = hatId !== undefined ? hatId : this.hatId;
       if (this.rigId === rigId && this.driverColor === driverColorHex && this.hatId === nextHat) return;
       this.rigId = rigId;
       this.driverColor = driverColorHex;
       this.hatId = nextHat;
+      this._disposeNode(this.chassis);
       while (this.chassis.children.length > 0) {
         this.chassis.remove(this.chassis.children[0]);
       }
@@ -270,6 +294,10 @@
         this.auraRing.material.color.setHex(getRigDef(this.rigId).accentColor);
       }
       this._buildModel();
+    }
+
+    dispose() {
+      this._disposeNode(this.root);
     }
 
     _buildModel() {

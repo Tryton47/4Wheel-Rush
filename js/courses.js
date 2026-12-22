@@ -888,6 +888,37 @@
     }
 
     clear() {
+      const sharedTextures = new Set([
+        this.oceanTex,
+        this.oceanNormalTex,
+        this.lavaTex,
+        this.tileTex,
+        this.pavingTex,
+        this.sunGlowTex,
+        this.cyanGlowTex,
+        this.boostTex,
+        this.conveyorTex,
+        this.finishTex,
+      ]);
+      const disposedGeos = new Set();
+      const disposedMats = new Set();
+      this.group.traverse((obj) => {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (!m || disposedMats.has(m)) return;
+            disposedMats.add(m);
+            if (m.map && !sharedTextures.has(m.map)) {
+              m.map.dispose();
+            }
+            m.dispose();
+          });
+        }
+      });
       while (this.group.children.length > 0) {
         this.group.remove(this.group.children[0]);
       }

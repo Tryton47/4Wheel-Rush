@@ -1096,6 +1096,9 @@
 
     _clearRacersAndProjectiles() {
       for (let i = 0; i < this.racers.length; i++) {
+        if (typeof this.racers[i].mesh.dispose === 'function') {
+          this.racers[i].mesh.dispose();
+        }
         this.scene.remove(this.racers[i].mesh.root);
       }
       for (let i = 0; i < this.projectiles.length; i++) {
@@ -1569,6 +1572,8 @@
         if (explode) {
           this._detonateShock(pr.pos, pr.owner);
           this.scene.remove(pr.mesh);
+          if (pr.mesh.geometry) pr.mesh.geometry.dispose();
+          if (pr.mesh.material) pr.mesh.material.dispose();
           this.projectiles.splice(i, 1);
         }
       }
