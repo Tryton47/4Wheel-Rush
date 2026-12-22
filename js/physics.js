@@ -235,42 +235,7 @@
         } else {
           this.headPos.copy(this.origin);
         }
-        if (this.kind === 'collapse') {
-        if (this.collapseState === 'cracking') {
-          this.collapseTimer -= dt;
-          this.pos.set(
-            this.basePos.x + Math.sin(simTime * 55) * 0.14,
-            this.basePos.y - 0.06,
-            this.basePos.z + Math.cos(simTime * 48) * 0.1
-          );
-          if (this.mesh && this.mesh.material && this.mesh.material.emissive) {
-            this.mesh.material.emissive.setHex(0xea580c);
-            this.mesh.material.emissiveIntensity = 0.55 + Math.sin(simTime * 30) * 0.3;
-          }
-          if (this.collapseTimer <= 0) {
-            this.collapseState = 'collapsed';
-            this.collapseTimer = this.respawnDelay;
-            this.active = false;
-            if (this.mesh) this.mesh.visible = false;
-          }
-        } else if (this.collapseState === 'collapsed') {
-          this.collapseTimer -= dt;
-          if (this.collapseTimer <= 0) {
-            this.collapseState = 'solid';
-            this.active = true;
-            this.pos.copy(this.basePos);
-            if (this.mesh) {
-              this.mesh.visible = true;
-              if (this.mesh.material && this.mesh.material.emissive) {
-                this.mesh.material.emissive.setHex(0x000000);
-                this.mesh.material.emissiveIntensity = 0;
-              }
-            }
-          }
-        }
-      }
-
-      if (this.mesh) {
+        if (this.mesh) {
           this.mesh.position.copy(this.headPos);
           this.mesh.rotation.y = simTime * 1.4 + this.phase;
         }
@@ -281,42 +246,7 @@
         const dz = Math.sin(this.angle) * (this.length * 0.5);
         this.segA.set(this.origin.x - dx, this.origin.y, this.origin.z - dz);
         this.segB.set(this.origin.x + dx, this.origin.y, this.origin.z + dz);
-        if (this.kind === 'collapse') {
-        if (this.collapseState === 'cracking') {
-          this.collapseTimer -= dt;
-          this.pos.set(
-            this.basePos.x + Math.sin(simTime * 55) * 0.14,
-            this.basePos.y - 0.06,
-            this.basePos.z + Math.cos(simTime * 48) * 0.1
-          );
-          if (this.mesh && this.mesh.material && this.mesh.material.emissive) {
-            this.mesh.material.emissive.setHex(0xea580c);
-            this.mesh.material.emissiveIntensity = 0.55 + Math.sin(simTime * 30) * 0.3;
-          }
-          if (this.collapseTimer <= 0) {
-            this.collapseState = 'collapsed';
-            this.collapseTimer = this.respawnDelay;
-            this.active = false;
-            if (this.mesh) this.mesh.visible = false;
-          }
-        } else if (this.collapseState === 'collapsed') {
-          this.collapseTimer -= dt;
-          if (this.collapseTimer <= 0) {
-            this.collapseState = 'solid';
-            this.active = true;
-            this.pos.copy(this.basePos);
-            if (this.mesh) {
-              this.mesh.visible = true;
-              if (this.mesh.material && this.mesh.material.emissive) {
-                this.mesh.material.emissive.setHex(0x000000);
-                this.mesh.material.emissiveIntensity = 0;
-              }
-            }
-          }
-        }
-      }
-
-      if (this.mesh) {
+        if (this.mesh) {
           this.mesh.rotation.y = -this.angle;
         }
       } else if (this.kind === 'pendulum') {
