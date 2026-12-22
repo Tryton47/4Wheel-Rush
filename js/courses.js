@@ -347,30 +347,30 @@
 
   function buildVolcanoSpireCourse() {
     const platforms = [
-      // Start obsidian deck
-      { x: 0, y: 0, z: 0, w: 26, h: 1.5, d: 24, color: 0x44403c, trim: 0xf97316 },
+      // Start sandstone/basalt deck with fiery orange curb
+      { x: 0, y: 0, z: 0, w: 26, h: 1.5, d: 24, color: 0x57534e, trim: 0xf97316 },
       // Forward conveyor ramp
-      { x: 0, y: 1.8, z: -23, w: 18, h: 1.2, d: 20, rx: 0.16, surface: 'conveyor', conveyorSpeed: 9, color: 0x1e293b, trim: 0xea580c },
+      { x: 0, y: 1.8, z: -23, w: 18, h: 1.2, d: 20, rx: 0.16, surface: 'conveyor', conveyorSpeed: 9, color: 0x1e293b, trim: 0xfacc15 },
       // Checkpoint 1 terrace
-      { x: 0, y: 4.5, z: -44, w: 22, h: 1.4, d: 15, color: 0x44403c, trim: 0xf97316 },
+      { x: 0, y: 4.5, z: -44, w: 22, h: 1.4, d: 15, color: 0x78716c, trim: 0xf97316 },
       // Blinking lava-glass stepping bridges
-      { kind: 'blinking', x: -4.8, y: 5.5, z: -59, w: 9.5, h: 1.1, d: 11, blinkPeriod: 4.4, blinkOffset: 0.0, color: 0x38bdf8, trim: 0xfef08a },
-      { kind: 'blinking', x: 4.8, y: 6.5, z: -72, w: 9.5, h: 1.1, d: 11, blinkPeriod: 4.4, blinkOffset: 2.2, color: 0x38bdf8, trim: 0xfef08a },
+      { kind: 'blinking', x: -4.8, y: 5.5, z: -59, w: 9.5, h: 1.1, d: 11, blinkPeriod: 4.4, blinkOffset: 0.0, color: 0x06b6d4, trim: 0xfacc15 },
+      { kind: 'blinking', x: 4.8, y: 6.5, z: -72, w: 9.5, h: 1.1, d: 11, blinkPeriod: 4.4, blinkOffset: 2.2, color: 0x06b6d4, trim: 0xfacc15 },
       // Mid deck with twin pendulums
-      { x: 0, y: 7.5, z: -92, w: 22, h: 1.4, d: 24, color: 0x44403c, trim: 0xdc2626 },
+      { x: 0, y: 7.5, z: -92, w: 22, h: 1.4, d: 24, color: 0x57534e, trim: 0xef4444 },
       // Reverse conveyor challenge (pushes backward!)
       { x: 0, y: 9.0, z: -118, w: 17, h: 1.2, d: 22, ry: Math.PI, surface: 'conveyor', conveyorSpeed: 5.5, color: 0x1e293b, trim: 0xef4444 },
       // Checkpoint 2 + Bounce launch
-      { x: 0, y: 10.5, z: -140, w: 22, h: 1.4, d: 15, color: 0x44403c, trim: 0xf97316 },
+      { x: 0, y: 10.5, z: -140, w: 22, h: 1.4, d: 15, color: 0x78716c, trim: 0xf97316 },
       { x: 0, y: 11.4, z: -154, w: 10, h: 1.1, d: 8, surface: 'bounce', bounceVel: 21, color: 0xec4899, trim: 0xfef08a },
       // Upper bounce landing
-      { x: 0, y: 20.5, z: -172, w: 20, h: 1.4, d: 16, color: 0x44403c, trim: 0xf97316 },
+      { x: 0, y: 20.5, z: -172, w: 20, h: 1.4, d: 16, color: 0x57534e, trim: 0xf97316 },
       // Turntable sweeper ring
-      { kind: 'turntable', x: 0, y: 21.8, z: -194, w: 21, h: 1.2, d: 21, spinSpeed: -0.75, color: 0x57534e, trim: 0xfacc15 },
+      { kind: 'turntable', x: 0, y: 21.8, z: -194, w: 21, h: 1.2, d: 21, spinSpeed: -0.75, color: 0x78716c, trim: 0xfacc15 },
       // Moving magma bridge
-      { kind: 'moving', x: 0, y: 23.2, z: -214, w: 14, h: 1.2, d: 14, moveAmp: [5.0, 0, 0], moveSpeed: 1.25, color: 0x9a3412, trim: 0xf97316 },
+      { kind: 'moving', x: 0, y: 23.2, z: -214, w: 14, h: 1.2, d: 14, moveAmp: [5.0, 0, 0], moveSpeed: 1.25, color: 0xc2410c, trim: 0xfacc15 },
       // Checkpoint 3 + Final Boost Sky Ramp
-      { x: 0, y: 24.5, z: -234, w: 22, h: 1.4, d: 15, color: 0x44403c, trim: 0xf97316 },
+      { x: 0, y: 24.5, z: -234, w: 22, h: 1.4, d: 15, color: 0x57534e, trim: 0xf97316 },
       { x: 0, y: 31.5, z: -264, w: 18, h: 1.4, d: 42, rx: 0.34, surface: 'boost', boostForce: 24, color: 0x0284c7, trim: 0x38bdf8 },
       // Volcano Summit Finish!
       { x: 0, y: 44.5, z: -308, w: 28, h: 1.8, d: 26, surface: 'finish', color: 0xffffff, trim: 0xfbbf24 },
@@ -424,9 +424,10 @@
       difficulty: 'Chaos',
       badgeColor: '#ef4444',
       subtitle: 'Konveyor turbo, jembatan kaca berkedip, bandul ganda & tanjakan kawah.',
-      skyTop: 0x450a0a,
-      skyBottom: 0x7c2d12,
-      fogColor: 0x451a03,
+      skyTop: 0x312e81,
+      skyMid: 0xea580c,
+      skyBottom: 0xfdba74,
+      fogColor: 0xfb923c,
       startPos: { x: 0, y: 1.5, z: 7 },
       startYaw: 0,
       fallLimitY: -12,
@@ -793,6 +794,39 @@
     return tex;
   }
 
+  function createPavingTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e7e5e4';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Interlocking stone paving blocks
+    ctx.strokeStyle = 'rgba(28, 25, 23, 0.28)';
+    ctx.lineWidth = 4;
+    for (let row = 0; row < 4; row++) {
+      const y = row * 64;
+      const offset = (row % 2) * 32;
+      for (let col = -1; col < 5; col++) {
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#f5f5f4' : '#d6d3d1';
+        ctx.fillRect(col * 64 + offset + 3, y + 3, 58, 58);
+        ctx.strokeRect(col * 64 + offset + 2, y + 2, 60, 60);
+      }
+    }
+    // Crisp bright edge lane stripes (left & right track borders)
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 0, 14, 256);
+    ctx.fillRect(242, 0, 14, 256);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 2);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
   function createLavaTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 128;
@@ -839,6 +873,7 @@
       this.oceanNormalTex = createOceanNormalTexture();
       this.lavaTex = createLavaTexture();
       this.tileTex = createToyTileTexture();
+      this.pavingTex = createPavingTexture();
       this.sunGlowTex = createGlowSpriteTexture('rgba(255, 251, 235, 0.95)', 'rgba(253, 224, 71, 0.35)');
       this.cyanGlowTex = createGlowSpriteTexture('rgba(224, 242, 254, 0.9)', 'rgba(56, 189, 248, 0.35)');
       this.boostTex = createStripeTexture('#0284c7', '#67e8f9');
@@ -940,6 +975,81 @@
         this.ashInstanced = ashInst;
         this.group.add(ashInst);
       } else {
+        if (courseDef.id === 'volcano') {
+          // Warm volcanic gorge floor + InstancedMesh roadside torch bollards & basalt crystals
+          const gorgeFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(720, 720),
+            new THREE.MeshStandardMaterial({
+              map: this.lavaTex,
+              color: 0x9a3412,
+              emissive: 0xc2410c,
+              emissiveIntensity: 0.42,
+              roughness: 0.72,
+            })
+          );
+          gorgeFloor.rotation.x = -Math.PI / 2;
+          gorgeFloor.position.set(0, -12.0, -145);
+          this.group.add(gorgeFloor);
+
+          // InstancedMesh: Roadside orange-gold torch bollards along flat platforms
+          const postPositions = [];
+          courseDef.platforms.forEach((p) => {
+            if (p.rx || p.kind === 'moving' || p.kind === 'turntable' || p.kind === 'blinking' || p.surface === 'bounce' || p.surface === 'finish') return;
+            const dLen = p.d || 14;
+            const halfW = (p.w || 18) * 0.5 - 0.6;
+            const steps = Math.max(2, Math.floor(dLen / 8));
+            for (let s = 0; s < steps; s++) {
+              const zPos = p.z - dLen * 0.4 + (s / Math.max(1, steps - 1)) * (dLen * 0.8);
+              postPositions.push([p.x - halfW, p.y + (p.h || 1.2) * 0.5 + 0.65, zPos]);
+              postPositions.push([p.x + halfW, p.y + (p.h || 1.2) * 0.5 + 0.65, zPos]);
+            }
+          });
+          if (postPositions.length > 0) {
+            const bollardGeo = new THREE.CylinderGeometry(0.24, 0.32, 1.3, 10);
+            const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.25, roughness: 0.35 });
+            const bollardInst = new THREE.InstancedMesh(bollardGeo, bollardMat, postPositions.length);
+            bollardInst.castShadow = this.enableShadow;
+            bollardInst.receiveShadow = this.enableShadow;
+
+            const capGeo = new THREE.SphereGeometry(0.28, 10, 8);
+            const capMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const capInst = new THREE.InstancedMesh(capGeo, capMat, postPositions.length);
+
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < postPositions.length; i++) {
+              const pp = postPositions[i];
+              dummy.position.set(pp[0], pp[1], pp[2]);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              bollardInst.setMatrixAt(i, dummy.matrix);
+              dummy.position.set(pp[0], pp[1] + 0.72, pp[2]);
+              dummy.updateMatrix();
+              capInst.setMatrixAt(i, dummy.matrix);
+            }
+            bollardInst.instanceMatrix.needsUpdate = true;
+            capInst.instanceMatrix.needsUpdate = true;
+            this.group.add(bollardInst);
+            this.group.add(capInst);
+          }
+
+          // InstancedMesh: Low-poly basalt rock clusters flanking the gorge
+          const rockCount = 36;
+          const rockGeo = new THREE.DodecahedronGeometry(2.6, 0);
+          const rockMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85, metalness: 0.08 });
+          const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+          const rDummy = new THREE.Object3D();
+          for (let i = 0; i < rockCount; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            rDummy.position.set(side * (24 + (i % 4) * 9), -7 + (i % 3) * 4, 8 - i * 9);
+            rDummy.scale.set(1 + (i % 3) * 0.45, 0.8 + (i % 4) * 0.5, 1 + (i % 2) * 0.4);
+            rDummy.rotation.set(i * 0.4, i * 0.9, 0);
+            rDummy.updateMatrix();
+            rockInst.setMatrixAt(i, rDummy.matrix);
+          }
+          rockInst.instanceMatrix.needsUpdate = true;
+          this.group.add(rockInst);
+        }
+
         // Glowing Sun Disc & Halo in Horizon for non-caldera arenas
         const sunOrb = new THREE.Mesh(
           new THREE.SphereGeometry(14, 20, 16),
@@ -1041,8 +1151,8 @@
         });
       }
 
-      // Floating Balloons & Drones (skip balloons/drones inside volcanic caldera)
-      if (courseDef.theme !== 'caldera') {
+      // Floating Balloons & Drones (only in sunny skyward/factory/gauntlet arenas)
+      if (courseDef.theme !== 'caldera' && courseDef.id !== 'volcano') {
         const balloonColors = [0xf43f5e, 0xfbbf24, 0x06b6d4, 0x22c55e, 0xa855f7, 0xf97316];
         const bSphereGeo = new THREE.SphereGeometry(3.4, 20, 16);
         const bStripeGeo = new THREE.TorusGeometry(3.38, 0.28, 10, 24);
@@ -1100,16 +1210,17 @@
         }
       }
 
-      // Decorative fluffy spherical clouds floating in background
+      // Decorative fluffy spherical clouds positioned high & wide so track sightline stays clear
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
-      const cloudGeo = new THREE.SphereGeometry(1, 14, 12);
-      for (let i = 0; i < 24; i++) {
+      const cloudGeo = new THREE.SphereGeometry(1, 12, 10);
+      const cloudCount = courseDef.id === 'volcano' || courseDef.theme === 'caldera' ? 10 : 18;
+      for (let i = 0; i < cloudCount; i++) {
         const cloud = new THREE.Group();
         const side = i % 2 === 0 ? -1 : 1;
         cloud.position.set(
-          side * (26 + Math.random() * 50),
-          4 + Math.random() * 44,
-          10 - i * 14
+          side * (42 + (i % 3) * 16),
+          28 + (i % 4) * 7,
+          10 - i * (300 / cloudCount)
         );
         const puffCount = 3;
         for (let p = 0; p < puffCount; p++) {
@@ -1212,12 +1323,13 @@
             roughness: 0.45,
           });
         } else {
+          const usePaving = courseDef.id === 'volcano' && def.surface !== 'ice' && def.surface !== 'mud';
           mat = new THREE.MeshStandardMaterial({
-            map: def.surface === 'ice' || def.surface === 'mud' ? null : this.tileTex,
+            map: def.surface === 'ice' || def.surface === 'mud' ? null : (usePaving ? this.pavingTex : this.tileTex),
             color: def.color || 0x2563eb,
-            roughness: def.surface === 'ice' ? 0.14 : 0.44,
+            roughness: def.surface === 'ice' ? 0.14 : 0.45,
             metalness: def.surface === 'ice' ? 0.18 : 0.05,
-            envMapIntensity: 0.32,
+            envMapIntensity: 0.3,
           });
         }
 
@@ -1279,8 +1391,14 @@
         this._buildTurnArrow(-15, 22.7, -152, 0);
       }
 
-      // Build Hazards
-      const hazardMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.2 });
+      // Build Hazards (high-contrast saturated red + subtle emissive so dangers stand out clearly)
+      const hazardMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0xdc2626,
+        emissiveIntensity: 0.28,
+        roughness: 0.3,
+        metalness: 0.15,
+      });
       const stripeMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
       const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
 
