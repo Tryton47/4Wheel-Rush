@@ -1099,13 +1099,19 @@
         this.scene.remove(this.racers[i].mesh.root);
       }
       for (let i = 0; i < this.projectiles.length; i++) {
-        this.scene.remove(this.projectiles[i].mesh);
+        const pr = this.projectiles[i].mesh;
+        this.scene.remove(pr);
+        if (pr.geometry) pr.geometry.dispose();
+        if (pr.material) pr.material.dispose();
+      }
+      if (this.ghostPlayer) {
+        this.ghostPlayer.dispose();
+        this.ghostPlayer = null;
       }
       this.racers = [];
       this.projectiles = [];
       this.playerRacer = null;
       this.ghostRecorder = new FourWheel.ghost.GhostRecorder();
-      this.ghostPlayer = null;
     }
 
     _loadCoursePreview(courseDef) {

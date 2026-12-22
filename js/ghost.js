@@ -116,6 +116,19 @@
 
     dispose() {
       if (this.mesh && this.mesh.root) {
+        if (typeof this.mesh.dispose === 'function') {
+          this.mesh.dispose();
+        }
+        this.mesh.root.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            if (Array.isArray(obj.material)) {
+              obj.material.forEach((m) => m && m.dispose());
+            } else {
+              obj.material.dispose();
+            }
+          }
+        });
         this.scene.remove(this.mesh.root);
         this.mesh = null;
       }
