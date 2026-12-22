@@ -508,6 +508,13 @@ body {
   cursor: pointer;
 }
 
+.icon-btn.active,
+.hud-icon-btn.active {
+  border-color: var(--accent-alt);
+  background: rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+}
+
 button:focus-visible,
 select:focus-visible {
   outline: 3px solid var(--accent-alt);

@@ -258,6 +258,16 @@
       };
     }
 
+    _syncFullscreenButtons() {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      [this.el.btnFullscreen, this.el.btnFullscreenMenu].forEach((btn) => {
+        if (!btn) return;
+        btn.classList.toggle('active', isFs);
+        btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+        btn.title = isFs ? 'Keluar Layar Penuh' : 'Layar Penuh';
+      });
+    }
+
     _toggleFullscreen(forceEnter) {
       const docEl = document.documentElement;
       const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -378,6 +388,9 @@
           this.togglePause(true);
         }
       });
+      document.addEventListener('fullscreenchange', () => this._syncFullscreenButtons());
+      document.addEventListener('webkitfullscreenchange', () => this._syncFullscreenButtons());
+      this._syncFullscreenButtons();
     }
 
     _onResize() {
