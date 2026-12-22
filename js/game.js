@@ -1273,6 +1273,7 @@
           botPhys.onEvent = (ev) => {
             if (ev === 'respawn') {
               botObj.wpIndex = botObj.checkpointWpIndex || 0;
+              botObj.rankWpIndex = botObj.wpIndex;
             }
           };
           this.racers.push(botObj);
@@ -1360,8 +1361,24 @@
         FourWheel.audio.playFall();
         this._showToast(this.mode === 'hardcore' ? 'JATUH! KEMBALI KE START!' : 'JATUH! RESPAWN...');
       } else if (ev === 'respawn') {
+        this.playerRacer.rankWpIndex = this._findNearestWaypointIdx(p.pos);
         this.particles.emitBurst(p.pos, 10, [0x38bdf8, 0xffffff], 6, 8);
       }
+    }
+
+    _findNearestWaypointIdx(pos) {
+      const wps = (this.world && this.world.def && this.world.def.waypoints) || [];
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < wps.length; i++) {
+        const w = wps[i];
+        const d = Math.hypot(w.x - pos.x, (w.y || 0) - pos.y, w.z - pos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
     }
 
     _showToast(msg) {
@@ -1374,6 +1391,7 @@
       if (!this.playerRacer || this.state !== 'playing') return;
       const p = this.playerRacer.phys;
       p.resetTo(p.checkpointPos, p.checkpointYaw);
+      this.playerRacer.rankWpIndex = this._findNearestWaypointIdx(p.pos);
       FourWheel.audio.playJump();
       this.particles.emitBurst(p.pos, 10, [0x38bdf8, 0xffffff], 6, 8);
     }
@@ -1725,12 +1743,16 @@
           return { racer: r, score: 1000000 - r.phys.finishTime };
         }
         if (wps.length > 0) {
-          const idx = Math.min(r.rankWpIndex || 0, wps.length - 1);
-          const wp = wps[idx];
-          const dWp = Math.hypot(wp.x - r.phys.pos.x, wp.z - r.phys.pos.z);
-          if (dWp < 10 && idx < wps.length - 1) {
-            r.rankWpIndex = idx + 1;
+          let idx = Math.min(r.rankWpIndex || 0, wps.length - 1);
+          const lookAheadEnd = Math.min(wps.length - 1, idx + 3);
+          for (let probe = idx; probe <= lookAheadEnd; probe++) {
+            const wp = wps[probe];
+            const dWp = Math.hypot(wp.x - r.phys.pos.x, wp.z - r.phys.pos.z);
+            if (dWp < 14 && probe < wps.length - 1) {
+              idx = probe + 1;
+            }
           }
+          r.rankWpIndex = idx;
         }
         const wpIdx = r.rankWpIndex || 0;
         const target = wps[Math.min(wpIdx, wps.length - 1)] || finish;
