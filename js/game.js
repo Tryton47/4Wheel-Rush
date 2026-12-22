@@ -329,15 +329,20 @@
         }
       }
 
-      // Rich, high-contrast 3-point lighting (deep shadows + vibrant colors)
-      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.48);
+      // Rich, high-contrast Buggy-Racing lighting (Ambient + Hemisphere + Directional Sun with Shadow)
+      const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+      this.scene.add(ambient);
+
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.38);
       this.scene.add(hemi);
 
-      this.sunLight = new THREE.DirectionalLight(0xfff5d6, 1.05);
+      const isSmallOrTouch = this.isTouchDevice || global.innerWidth <= 900;
+      const shadowSize = highQ ? (isSmallOrTouch ? 1024 : 2048) : 1024;
+      this.sunLight = new THREE.DirectionalLight(0xfff5d6, 1.1);
       this.sunLight.position.set(22, 42, 24);
       this.sunLight.castShadow = highQ;
-      this.sunLight.shadow.mapSize.width = highQ ? 2048 : 1024;
-      this.sunLight.shadow.mapSize.height = highQ ? 2048 : 1024;
+      this.sunLight.shadow.mapSize.width = shadowSize;
+      this.sunLight.shadow.mapSize.height = shadowSize;
       this.sunLight.shadow.radius = 2.5;
       this.sunLight.shadow.camera.near = 2;
       this.sunLight.shadow.camera.far = 140;
@@ -1851,6 +1856,8 @@
       }
       if (pp.isDrifting && Math.random() < 0.65) {
         this.particles.emitDriftSpark(pp.pos, pp.yaw);
+      } else if (pp.grounded && horizSpeed > 6 && Math.abs(pInput.steer) > 0.55 && Math.random() < (this.save.quality === 'low' ? 0.15 : 0.45)) {
+        this.particles.emitDust(pp.pos, 0xd6d3d1);
       }
 
       // Rolling tire & airborne wind audio
