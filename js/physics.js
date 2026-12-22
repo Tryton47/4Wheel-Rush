@@ -323,14 +323,15 @@
           if (this.mesh) {
             this.mesh.visible = true;
             this.mesh.position.copy(this.headPos);
-            this.mesh.rotation.x += 0.08;
-            this.mesh.rotation.y += 0.06;
+            this.mesh.rotation.x = simTime * 4.2 + this.phase;
+            this.mesh.rotation.y = simTime * 3.1;
           }
           if (this.shadowMesh) {
             this.shadowMesh.visible = true;
             const s = 0.35 + t * 0.85;
             this.shadowMesh.scale.set(s, s, 1);
             this.shadowMesh.material.opacity = 0.25 + t * 0.55;
+            this.shadowMesh.material.color.setHex(t > 0.72 ? 0xfacc15 : 0xef4444);
           }
         } else {
           this.active = false;

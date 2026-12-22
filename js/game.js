@@ -1705,6 +1705,8 @@
     _resolveRacerBumps() {
       const minDist = 1.65;
       const minSq = minDist * minDist;
+      const q = this.autoDowngraded ? 'low' : (this.save.quality || 'high');
+      const burstCount = q === 'low' ? 2 : q === 'balanced' ? 4 : 7;
       for (let i = 0; i < this.racers.length; i++) {
         for (let j = i + 1; j < this.racers.length; j++) {
           const a = this.racers[i].phys;
@@ -1730,6 +1732,20 @@
             a.vel.z -= nz * push;
             b.vel.x += nx * push;
             b.vel.z += nz * push;
+
+            if (this.racers[i].isPlayer || this.racers[j].isPlayer) {
+              const hitPoint = TMP_DESIRED_POS.set(
+                (a.pos.x + b.pos.x) * 0.5,
+                Math.min(a.pos.y, b.pos.y) + 0.55,
+                (a.pos.z + b.pos.z) * 0.5
+              );
+              this.particles.emitBurst(hitPoint, burstCount, [0xfbbf24, 0xf8fafc, 0xf97316], 5.5, 11);
+              if (this.simTime - (this.lastBumpSoundTime || -1) > 0.2) {
+                this.lastBumpSoundTime = this.simTime;
+                FourWheel.audio.playLand(0.45);
+                this.cameraShake = Math.max(this.cameraShake, 0.1);
+              }
+            }
           }
         }
       }
@@ -1894,12 +1910,14 @@
         this.el.speedLines.classList.remove('hidden');
         this.el.speedLines.classList.toggle('active', boostActive && horizSpeed > 10);
       }
-      if (boostActive && Math.random() < 0.78) {
+      const qEff = this.autoDowngraded ? 'low' : (this.save.quality || 'high');
+      const dustProb = qEff === 'low' ? 0.12 : qEff === 'balanced' ? 0.28 : 0.48;
+      if (boostActive && Math.random() < (qEff === 'low' ? 0.35 : 0.78)) {
         this.particles.emitWheelTrail(pp.pos, pp.yaw, pp.boostPadTimer > 0 ? 0x38bdf8 : 0xf97316);
       }
-      if (pp.isDrifting && Math.random() < 0.65) {
+      if (pp.isDrifting && Math.random() < (qEff === 'low' ? 0.25 : 0.65)) {
         this.particles.emitDriftSpark(pp.pos, pp.yaw);
-      } else if (pp.grounded && horizSpeed > 6 && Math.abs(pInput.steer) > 0.55 && Math.random() < ((this.save.quality === 'low' || this.autoDowngraded) ? 0.12 : 0.45)) {
+      } else if (pp.grounded && ((horizSpeed > 6 && Math.abs(pInput.steer) > 0.55) || (horizSpeed > 5 && pInput.throttle < -0.4)) && Math.random() < dustProb) {
         this.particles.emitDust(pp.pos, 0xd6d3d1);
       }
 
