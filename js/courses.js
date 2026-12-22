@@ -390,15 +390,16 @@
     ];
 
     const coins = [
-      [0, 3.2, -23], [-3.2, 6.8, -59], [3.2, 7.8, -72], [0, 9.0, -92],
-      [0, 10.6, -118], [0, 17.5, -162], [0, 23.5, -194], [0, 24.8, -214], [0, 34, -264],
+      { x: 0, y: 3.2, z: -23 }, { x: -3.2, y: 6.8, z: -59 }, { x: 3.2, y: 7.8, z: -72 },
+      { x: 0, y: 9.0, z: -92 }, { x: 0, y: 10.6, z: -118 }, { x: 0, y: 17.5, z: -162 },
+      { x: 0, y: 23.5, z: -194 }, { x: 0, y: 24.8, z: -214 }, { x: 0, y: 34, z: -264 },
     ];
 
     const itemCrates = [
-      [0, 1.8, -10],
-      [-3, 6.2, -46],
-      [0, 12.2, -142],
-      [0, 26.2, -236],
+      { x: 0, y: 1.8, z: -10 },
+      { x: -3, y: 6.2, z: -46 },
+      { x: 0, y: 12.2, z: -142 },
+      { x: 0, y: 26.2, z: -236 },
     ];
 
     const waypoints = [
@@ -1629,7 +1630,10 @@
         roughness: 0.22,
       });
       for (let i = 0; i < courseDef.coins.length; i++) {
-        const c = courseDef.coins[i];
+        const raw = courseDef.coins[i];
+        const cx = Array.isArray(raw) ? raw[0] : raw.x;
+        const cy = Array.isArray(raw) ? raw[1] : raw.y;
+        const cz = Array.isArray(raw) ? raw[2] : raw.z;
         const coinGroup = new THREE.Group();
         const disc = new THREE.Mesh(coinGeo, coinMat);
         coinGroup.add(disc);
@@ -1648,9 +1652,9 @@
         cHalo.scale.set(2.2, 2.2, 1);
         coinGroup.add(cHalo);
         coinGroup.rotation.x = Math.PI / 2;
-        coinGroup.position.set(c.x, c.y, c.z);
+        coinGroup.position.set(cx, cy, cz);
         this.group.add(coinGroup);
-        this.coins.push({ mesh: coinGroup, pos: new THREE.Vector3(c.x, c.y, c.z), collected: false, phase: i * 0.6 });
+        this.coins.push({ mesh: coinGroup, pos: new THREE.Vector3(cx, cy, cz), collected: false, phase: i * 0.6 });
       }
 
       // Build Mystery Item Crates (rounded bubbly dice)
@@ -1663,7 +1667,10 @@
         metalness: 0.25,
       });
       for (let i = 0; i < courseDef.itemCrates.length; i++) {
-        const cr = courseDef.itemCrates[i];
+        const raw = courseDef.itemCrates[i];
+        const kx = Array.isArray(raw) ? raw[0] : raw.x;
+        const ky = Array.isArray(raw) ? raw[1] : raw.y;
+        const kz = Array.isArray(raw) ? raw[2] : raw.z;
         const mesh = new THREE.Mesh(crateGeo, crateMat);
         const crateHalo = new THREE.Sprite(
           new THREE.SpriteMaterial({
@@ -1676,11 +1683,11 @@
         );
         crateHalo.scale.set(2.8, 2.8, 1);
         mesh.add(crateHalo);
-        mesh.position.set(cr.x, cr.y, cr.z);
+        mesh.position.set(kx, ky, kz);
         this.group.add(mesh);
         this.crates.push({
           mesh,
-          pos: new THREE.Vector3(cr.x, cr.y, cr.z),
+          pos: new THREE.Vector3(kx, ky, kz),
           cooldown: 0,
           phase: i * 0.9,
         });
