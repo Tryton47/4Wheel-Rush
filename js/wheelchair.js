@@ -164,7 +164,7 @@
     return geo;
   }
 
-  function createWheel(radius, tireColor, rimColor, camberAngle, glowRim) {
+  function createWheel(radius, tireColor, rimColor, camberAngle, glowRim, enableShadow) {
     const holder = new THREE.Group();
     holder.rotation.z = camberAngle || 0;
 
@@ -175,7 +175,7 @@
     const tireMat = new THREE.MeshStandardMaterial({ color: tireColor, roughness: 0.75, metalness: 0.1 });
     const tire = new THREE.Mesh(tireGeo, tireMat);
     tire.rotation.y = Math.PI / 2;
-    tire.castShadow = true;
+    tire.castShadow = enableShadow !== false;
     spinGroup.add(tire);
 
     const rimGeo = new THREE.TorusGeometry(radius * 0.78, 0.028, 10, 22);
@@ -295,12 +295,14 @@
       const seat = new THREE.Mesh(createSmoothBox(0.84, 0.14, 0.84, 0.2, 0.05), cushionMat);
       seat.position.set(0, 0.66, 0.02);
       seat.castShadow = this.enableShadow;
+      seat.receiveShadow = this.enableShadow;
       this.chassis.add(seat);
 
       const frameGeo = createCapsule(0.052, 1.08);
       const frameLeft = new THREE.Mesh(frameGeo, frameMat);
       frameLeft.rotation.x = Math.PI / 2;
       frameLeft.position.set(-0.42, 0.56, -0.02);
+      frameLeft.castShadow = this.enableShadow;
       this.chassis.add(frameLeft);
 
       const frameRight = frameLeft.clone();
@@ -311,6 +313,7 @@
       const footrest = new THREE.Mesh(createSmoothBox(0.68, 0.08, 0.34, 0.12, 0.03), frameMat);
       footrest.position.set(0, 0.28, -0.58);
       footrest.rotation.x = 0.16;
+      footrest.castShadow = this.enableShadow;
       this.chassis.add(footrest);
 
       // Plush Rounded Backrest
@@ -320,12 +323,14 @@
       backrest.position.set(0, 0.68 + backHeight * 0.5, 0.42);
       backrest.rotation.x = 0.14;
       backrest.castShadow = this.enableShadow;
+      backrest.receiveShadow = this.enableShadow;
       this.chassis.add(backrest);
 
       const backAccent = new THREE.Mesh(createCapsule(0.075, backWidth + 0.08), accentMat);
       backAccent.rotation.z = Math.PI / 2;
       backAccent.position.set(0, 0.68 + backHeight * 0.84, 0.45);
       backAccent.rotation.x = 0.14;
+      backAccent.castShadow = this.enableShadow;
       this.chassis.add(backAccent);
 
       // Iconic 4Wheel-Challenge Rear Push Handles (L & R)
@@ -335,6 +340,7 @@
         const handle = new THREE.Mesh(handleGeo, gripMat);
         handle.rotation.x = Math.PI / 2 + 0.25;
         handle.position.set(hx, 0.68 + backHeight + 0.03, 0.56);
+        handle.castShadow = this.enableShadow;
         this.chassis.add(handle);
       });
 
@@ -343,6 +349,7 @@
       const armL = new THREE.Mesh(armGeo, accentMat);
       armL.rotation.x = Math.PI / 2;
       armL.position.set(-0.45, 0.86, 0.08);
+      armL.castShadow = this.enableShadow;
       this.chassis.add(armL);
       const armR = armL.clone();
       armR.position.x = 0.45;
@@ -352,12 +359,12 @@
       const camber = this.rigId === 'sport' ? 0.14 : 0.05;
       const rearRimColor = this.rigId === 'gold' ? 0xfef08a : rig.accentColor;
       const hasLedRim = ['gamer', 'cyber', 'neon', 'rocket', 'gold'].includes(this.rigId);
-      const leftRear = createWheel(0.54, 0x111827, rearRimColor, camber, hasLedRim);
+      const leftRear = createWheel(0.54, 0x111827, rearRimColor, camber, hasLedRim, this.enableShadow);
       leftRear.holder.position.set(-0.56, 0.54, 0.2);
       this.chassis.add(leftRear.holder);
       this.leftWheel = leftRear.spinGroup;
 
-      const rightRear = createWheel(0.54, 0x111827, rearRimColor, -camber, hasLedRim);
+      const rightRear = createWheel(0.54, 0x111827, rearRimColor, -camber, hasLedRim, this.enableShadow);
       rightRear.holder.position.set(0.56, 0.54, 0.2);
       this.chassis.add(rightRear.holder);
       this.rightWheel = rightRear.spinGroup;
@@ -369,6 +376,7 @@
       this.casterL.position.set(-0.38, 0.18, -0.52);
       const casterWheelL = new THREE.Mesh(casterGeo, casterMat);
       casterWheelL.rotation.z = Math.PI / 2;
+      casterWheelL.castShadow = this.enableShadow;
       this.casterL.add(casterWheelL);
       this.chassis.add(this.casterL);
 
@@ -390,6 +398,7 @@
         const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
         nozzle.rotation.x = Math.PI / 2;
         nozzle.position.set(offsetX, 0.56, 0.66);
+        nozzle.castShadow = this.enableShadow;
         this.chassis.add(nozzle);
 
         const flame = new THREE.Mesh(flameGeo, flameMat);
@@ -428,11 +437,13 @@
         const leg = new THREE.Mesh(legGeo, pantsMat);
         leg.rotation.x = Math.PI / 2;
         leg.position.set(lx, 0.08, -0.25);
+        leg.castShadow = this.enableShadow;
         this.driverGroup.add(leg);
 
         const shoe = new THREE.Mesh(shoeGeo, shoeMat);
         shoe.scale.set(0.95, 0.85, 1.35);
         shoe.position.set(lx, 0.06, -0.52);
+        shoe.castShadow = this.enableShadow;
         this.driverGroup.add(shoe);
       });
 
@@ -508,6 +519,7 @@
       this.leftArm = new THREE.Mesh(armDriverGeo, suitMat);
       this.leftArm.position.set(-0.32, 0.34, -0.08);
       this.leftArm.rotation.x = 0.72;
+      this.leftArm.castShadow = this.enableShadow;
       const handL = new THREE.Mesh(handGeo, skinMat);
       handL.position.set(0, -0.22, 0);
       this.leftArm.add(handL);
@@ -516,6 +528,7 @@
       this.rightArm = new THREE.Mesh(armDriverGeo, suitMat);
       this.rightArm.position.set(0.32, 0.34, -0.08);
       this.rightArm.rotation.x = 0.72;
+      this.rightArm.castShadow = this.enableShadow;
       const handR = new THREE.Mesh(handGeo, skinMat);
       handR.position.set(0, -0.22, 0);
       this.rightArm.add(handR);
