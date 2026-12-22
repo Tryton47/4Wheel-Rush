@@ -814,15 +814,19 @@
         ctx.strokeRect(col * 64 + offset + 2, y + 2, 60, 60);
       }
     }
-    // Crisp bright edge lane stripes (left & right track borders)
+    // Crisp bright edge lane stripes (left & right track borders) with subtle red accent
     ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 0, 14, 256);
     ctx.fillRect(242, 0, 14, 256);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(14, 0, 4, 256);
+    ctx.fillRect(238, 0, 4, 256);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 2);
+    tex.anisotropy = 4;
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -989,6 +993,7 @@
           );
           gorgeFloor.rotation.x = -Math.PI / 2;
           gorgeFloor.position.set(0, -12.0, -145);
+          gorgeFloor.receiveShadow = this.enableShadow;
           this.group.add(gorgeFloor);
 
           // InstancedMesh: Roadside orange-gold torch bollards along flat platforms
@@ -1047,6 +1052,8 @@
             rockInst.setMatrixAt(i, rDummy.matrix);
           }
           rockInst.instanceMatrix.needsUpdate = true;
+          rockInst.castShadow = this.enableShadow;
+          rockInst.receiveShadow = this.enableShadow;
           this.group.add(rockInst);
         }
 
@@ -1380,8 +1387,11 @@
         this.group.add(mesh);
       }
 
-      // Start Gate Arch (wide enough for 6-racer Stumble-Guys spread)
-      this._buildArch(0, 0.2, -7, 24, 0x38bdf8, 0xf97316);
+      // Start Gate Arch (wide enough for 6-racer Stumble-Guys spread, themed per arena)
+      const isVolcanic = courseDef.id === 'volcano' || courseDef.theme === 'caldera';
+      const archPillar = isVolcanic ? 0x44403c : 0x38bdf8;
+      const archBeam = isVolcanic ? 0xfacc15 : 0xf97316;
+      this._buildArch(0, 0.2, -7, 24, archPillar, archBeam);
 
       // Corner turn markers (especially helpful on zig-zag courses like Neon Factory)
       if (courseDef.id === 'factory') {
