@@ -549,11 +549,21 @@
 
       this.el.selectQuality.addEventListener('change', () => {
         this.save.quality = this.el.selectQuality.value;
+        this.autoDowngraded = false;
         writeSave(this.save);
         const qCfg = this._getQualityConfig();
+        const isSmallOrTouch = this.isTouchDevice || global.innerWidth <= 900;
+        const shadowSize = qCfg.enableShadow ? (isSmallOrTouch ? 1024 : 2048) : 1024;
         this.renderer.setPixelRatio(qCfg.pixelRatio);
         this.renderer.shadowMap.enabled = qCfg.enableShadow;
         this.sunLight.castShadow = qCfg.enableShadow;
+        if (this.sunLight.shadow.mapSize.width !== shadowSize || this.sunLight.shadow.mapSize.height !== shadowSize) {
+          this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+          if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+          }
+        }
         if (this.world) {
           this.world.enableShadow = qCfg.enableShadow;
           this.world.maxAmbientParticles = qCfg.maxWorldParticles;
@@ -1856,7 +1866,7 @@
       }
       if (pp.isDrifting && Math.random() < 0.65) {
         this.particles.emitDriftSpark(pp.pos, pp.yaw);
-      } else if (pp.grounded && horizSpeed > 6 && Math.abs(pInput.steer) > 0.55 && Math.random() < (this.save.quality === 'low' ? 0.15 : 0.45)) {
+      } else if (pp.grounded && horizSpeed > 6 && Math.abs(pInput.steer) > 0.55 && Math.random() < ((this.save.quality === 'low' || this.autoDowngraded) ? 0.12 : 0.45)) {
         this.particles.emitDust(pp.pos, 0xd6d3d1);
       }
 
@@ -1990,6 +2000,9 @@
               this.renderer.setPixelRatio(1);
               this.renderer.shadowMap.enabled = false;
               this.sunLight.castShadow = false;
+              if (this.world) {
+                this.world.maxAmbientParticles = Math.min(this.world.maxAmbientParticles || 28, 28);
+              }
               this._showToast('Mode Performa Aktif (FPS Optimal)');
             }
           }
