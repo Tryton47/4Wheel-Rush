@@ -1055,6 +1055,60 @@
           rockInst.castShadow = this.enableShadow;
           rockInst.receiveShadow = this.enableShadow;
           this.group.add(rockInst);
+
+          // InstancedMesh: Glowing amber crystals along the volcanic gorge ledges
+          const crystalCount = 24;
+          const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
+          const crystalMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xf97316,
+            emissiveIntensity: 0.45,
+            roughness: 0.25,
+            metalness: 0.15,
+          });
+          const crystalInst = new THREE.InstancedMesh(crystalGeo, crystalMat, crystalCount);
+          const cDummy = new THREE.Object3D();
+          for (let i = 0; i < crystalCount; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            cDummy.position.set(
+              side * (20 + (i % 3) * 7),
+              -4 + (i % 3) * 3.5,
+              -8 - i * 12.5
+            );
+            cDummy.scale.set(0.75 + (i % 2) * 0.35, 1.5 + (i % 3) * 0.7, 0.75 + (i % 2) * 0.3);
+            cDummy.rotation.set((i % 3) * 0.18, i * 0.7, side * 0.24);
+            cDummy.updateMatrix();
+            crystalInst.setMatrixAt(i, cDummy.matrix);
+          }
+          crystalInst.instanceMatrix.needsUpdate = true;
+          crystalInst.castShadow = this.enableShadow;
+          this.group.add(crystalInst);
+
+          // InstancedMesh: Distant low-poly crater silhouette ring around the horizon
+          const ridgeCount = 16;
+          const ridgeGeo = new THREE.DodecahedronGeometry(18, 0);
+          const ridgeMat = new THREE.MeshStandardMaterial({
+            color: 0x431407,
+            roughness: 0.92,
+            metalness: 0.04,
+          });
+          const ridgeInst = new THREE.InstancedMesh(ridgeGeo, ridgeMat, ridgeCount);
+          const mDummy = new THREE.Object3D();
+          for (let i = 0; i < ridgeCount; i++) {
+            const ang = (i / ridgeCount) * Math.PI * 2;
+            const radius = 210 + (i % 3) * 28;
+            mDummy.position.set(
+              Math.cos(ang) * radius,
+              14 + (i % 4) * 14,
+              -155 + Math.sin(ang) * radius
+            );
+            mDummy.scale.set(2.2 + (i % 3) * 0.6, 2.0 + (i % 4) * 0.75, 1.9 + (i % 2) * 0.5);
+            mDummy.rotation.set(0.15 * (i % 3), ang, 0.08 * (i % 2));
+            mDummy.updateMatrix();
+            ridgeInst.setMatrixAt(i, mDummy.matrix);
+          }
+          ridgeInst.instanceMatrix.needsUpdate = true;
+          this.group.add(ridgeInst);
         }
 
         // Glowing Sun Disc & Halo in Horizon for non-caldera arenas
