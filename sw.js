@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fourwheel-rush-v1';
+const CACHE_NAME = 'fourwheel-rush-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -31,7 +31,19 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin || reqUrl.pathname.startsWith('/api/')) return;
+
+  // Network-first so Vercel updates reach mobile & desktop immediately, fallback to cache offline
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
