@@ -453,6 +453,7 @@
           this.selectedCourseIdx = daily.courseIdx;
           this.mode = 'race';
           this.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === 'race'));
+          this._renderCourseCards();
           this.startRace(true, daily);
         });
       }
@@ -891,6 +892,12 @@
       this.el.statSpeed.style.width = `${rig.bars.speed}%`;
       this.el.statHandling.style.width = `${rig.bars.handling}%`;
       this.el.statBoost.style.width = `${rig.bars.boost}%`;
+      if (this.el.btnDaily) {
+        const daily = this._getDailyChallenge();
+        const dailyCourse = this.courses[daily.courseIdx];
+        this.el.btnDaily.textContent = `Tantangan Harian: ${dailyCourse.name} (+60 Koin)`;
+        this.el.btnDaily.title = `${daily.modifier.label} — ${dailyCourse.name}`;
+      }
       this._renderCourseCards();
     }
 
@@ -1183,7 +1190,8 @@
     }
 
     _getDailyChallenge() {
-      const dateStr = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       let hash = 0;
       for (let i = 0; i < dateStr.length; i++) {
         hash = (hash * 31 + dateStr.charCodeAt(i)) | 0;
