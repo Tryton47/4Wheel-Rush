@@ -876,6 +876,7 @@
       this.decorDrones = [];
       this.ashInstanced = null;
       this.ashData = [];
+      this.finishTrophy = null;
       this.oceanTex = createOceanTexture();
       this.oceanNormalTex = createOceanNormalTexture();
       this.lavaTex = createLavaTexture();
@@ -905,16 +906,16 @@
       const disposedGeos = new Set();
       const disposedMats = new Set();
       this.group.traverse((obj) => {
-        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedAsset) && !disposedGeos.has(obj.geometry)) {
           disposedGeos.add(obj.geometry);
           obj.geometry.dispose();
         }
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => {
-            if (!m || disposedMats.has(m)) return;
+            if (!m || (m.userData && m.userData.sharedAsset) || disposedMats.has(m)) return;
             disposedMats.add(m);
-            if (m.map && !sharedTextures.has(m.map)) {
+            if (m.map && !sharedTextures.has(m.map) && !(m.map.userData && m.map.userData.sharedAsset)) {
               m.map.dispose();
             }
             m.dispose();
@@ -935,6 +936,7 @@
       this.decorDrones = [];
       this.ashInstanced = null;
       this.ashData = [];
+      this.finishTrophy = null;
     }
 
     load(courseDef) {
@@ -972,28 +974,65 @@
         calderaFloor.position.set(0, -11.5, -145);
         this.group.add(calderaFloor);
 
-        // InstancedMesh: Repeated basalt volcanic pillars/spires around the caldera
-        const spireCount = 44;
-        const spireGeo = new THREE.CylinderGeometry(1.4, 3.8, 18, 7);
-        const spireMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85, metalness: 0.1 });
-        const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < spireCount; i++) {
-          const side = i % 2 === 0 ? -1 : 1;
-          dummy.position.set(
-            side * (24 + (i % 4) * 11),
-            -6 + (i % 3) * 4,
-            10 - i * 8
-          );
-          dummy.scale.set(0.8 + (i % 3) * 0.4, 0.7 + (i % 5) * 0.35, 0.8 + (i % 3) * 0.4);
-          dummy.rotation.y = i * 0.7;
-          dummy.updateMatrix();
-          spireInst.setMatrixAt(i, dummy.matrix);
+        // CC0 Basalt spires & glowing amber crystals surrounding Lava Caldera
+        const modelsLib = FourWheel.models;
+        if (modelsLib && modelsLib.has('rock_tall')) {
+          for (let i = 0; i < 24; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            const rock = modelsLib.clone(i % 2 === 0 ? 'rock_tall' : 'rock_large', {
+              targetHeight: 9 + (i % 4) * 3.5,
+              rotY: i * 1.15,
+              castShadow: this.enableShadow,
+              receiveShadow: this.enableShadow,
+              materialMap: {
+                dirt: { color: 0x292524, roughness: 0.9 },
+                grass: { color: 0x44403c, roughness: 0.85 },
+                _defaultMat: { color: 0x1c1917, roughness: 0.92 },
+              },
+            });
+            rock.position.set(side * (23 + (i % 4) * 9), -11.5, 10 - i * 13.5);
+            this.group.add(rock);
+          }
+        } else {
+          const spireCount = 44;
+          const spireGeo = new THREE.CylinderGeometry(1.4, 3.8, 18, 7);
+          const spireMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85, metalness: 0.1 });
+          const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
+          const dummy = new THREE.Object3D();
+          for (let i = 0; i < spireCount; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            dummy.position.set(
+              side * (24 + (i % 4) * 11),
+              -6 + (i % 3) * 4,
+              10 - i * 8
+            );
+            dummy.scale.set(0.8 + (i % 3) * 0.4, 0.7 + (i % 5) * 0.35, 0.8 + (i % 3) * 0.4);
+            dummy.rotation.y = i * 0.7;
+            dummy.updateMatrix();
+            spireInst.setMatrixAt(i, dummy.matrix);
+          }
+          spireInst.instanceMatrix.needsUpdate = true;
+          this.group.add(spireInst);
         }
-        spireInst.instanceMatrix.needsUpdate = true;
-        this.group.add(spireInst);
+
+        if (modelsLib && modelsLib.has('jewel')) {
+          for (let i = 0; i < 16; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            const jewel = modelsLib.clone('jewel', {
+              targetHeight: 3.4 + (i % 3) * 1.1,
+              rotY: i * 0.8,
+              tint: 0xf97316,
+              emissive: 0xea580c,
+              emissiveIntensity: 0.65,
+              castShadow: this.enableShadow,
+            });
+            jewel.position.set(side * (20 + (i % 3) * 7), -6.5 + (i % 3) * 2.5, -10 - i * 18.5);
+            this.group.add(jewel);
+          }
+        }
 
         // InstancedMesh: Rising volcanic ash & glowing ember particles (capped by graphics quality)
+        const dummy = new THREE.Object3D();
         const ashCount = Math.max(20, this.maxAmbientParticles || 64);
         const ashGeo = new THREE.SphereGeometry(0.18, 6, 5);
         const ashMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
@@ -1071,52 +1110,88 @@
             this.group.add(capInst);
           }
 
-          // InstancedMesh: Low-poly basalt rock clusters flanking the gorge
-          const rockCount = 36;
-          const rockGeo = new THREE.DodecahedronGeometry(2.6, 0);
-          const rockMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85, metalness: 0.08 });
-          const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
-          const rDummy = new THREE.Object3D();
-          for (let i = 0; i < rockCount; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            rDummy.position.set(side * (24 + (i % 4) * 9), -7 + (i % 3) * 4, 8 - i * 9);
-            rDummy.scale.set(1 + (i % 3) * 0.45, 0.8 + (i % 4) * 0.5, 1 + (i % 2) * 0.4);
-            rDummy.rotation.set(i * 0.4, i * 0.9, 0);
-            rDummy.updateMatrix();
-            rockInst.setMatrixAt(i, rDummy.matrix);
+          // CC0 Basalt rock sculptures & glowing amber magma crystals flanking the gorge
+          const modelsLib = FourWheel.models;
+          if (modelsLib && modelsLib.has('rock_tall')) {
+            for (let i = 0; i < 22; i++) {
+              const side = i % 2 === 0 ? -1 : 1;
+              const rockModel = modelsLib.clone(i % 2 === 0 ? 'rock_tall' : 'rock_large', {
+                targetHeight: 8 + (i % 4) * 3.2,
+                rotY: i * 1.1,
+                castShadow: this.enableShadow,
+                receiveShadow: this.enableShadow,
+                materialMap: {
+                  dirt: { color: 0x3b3532, roughness: 0.88 },
+                  grass: { color: 0x57534e, roughness: 0.84 },
+                  _defaultMat: { color: 0x292524, roughness: 0.9 },
+                },
+              });
+              rockModel.position.set(side * (23 + (i % 3) * 8), -12, 8 - i * 14.5);
+              this.group.add(rockModel);
+            }
+          } else {
+            const rockCount = 36;
+            const rockGeo = new THREE.DodecahedronGeometry(2.6, 0);
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85, metalness: 0.08 });
+            const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
+            const rDummy = new THREE.Object3D();
+            for (let i = 0; i < rockCount; i++) {
+              const side = i % 2 === 0 ? -1 : 1;
+              rDummy.position.set(side * (24 + (i % 4) * 9), -7 + (i % 3) * 4, 8 - i * 9);
+              rDummy.scale.set(1 + (i % 3) * 0.45, 0.8 + (i % 4) * 0.5, 1 + (i % 2) * 0.4);
+              rDummy.rotation.set(i * 0.4, i * 0.9, 0);
+              rDummy.updateMatrix();
+              rockInst.setMatrixAt(i, rDummy.matrix);
+            }
+            rockInst.instanceMatrix.needsUpdate = true;
+            rockInst.castShadow = this.enableShadow;
+            rockInst.receiveShadow = this.enableShadow;
+            this.group.add(rockInst);
           }
-          rockInst.instanceMatrix.needsUpdate = true;
-          rockInst.castShadow = this.enableShadow;
-          rockInst.receiveShadow = this.enableShadow;
-          this.group.add(rockInst);
 
-          // InstancedMesh: Glowing amber crystals along the volcanic gorge ledges
-          const crystalCount = 24;
-          const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
-          const crystalMat = new THREE.MeshStandardMaterial({
-            color: 0xfbbf24,
-            emissive: 0xf97316,
-            emissiveIntensity: 0.45,
-            roughness: 0.25,
-            metalness: 0.15,
-          });
-          const crystalInst = new THREE.InstancedMesh(crystalGeo, crystalMat, crystalCount);
-          const cDummy = new THREE.Object3D();
-          for (let i = 0; i < crystalCount; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            cDummy.position.set(
-              side * (20 + (i % 3) * 7),
-              -4 + (i % 3) * 3.5,
-              -8 - i * 12.5
-            );
-            cDummy.scale.set(0.75 + (i % 2) * 0.35, 1.5 + (i % 3) * 0.7, 0.75 + (i % 2) * 0.3);
-            cDummy.rotation.set((i % 3) * 0.18, i * 0.7, side * 0.24);
-            cDummy.updateMatrix();
-            crystalInst.setMatrixAt(i, cDummy.matrix);
+          if (modelsLib && modelsLib.has('jewel')) {
+            for (let i = 0; i < 16; i++) {
+              const side = i % 2 === 0 ? -1 : 1;
+              const jewel = modelsLib.clone('jewel', {
+                targetHeight: 3.4 + (i % 3) * 1.1,
+                rotY: i * 0.8,
+                tint: 0xfbbf24,
+                emissive: 0xf97316,
+                emissiveIntensity: 0.55,
+                castShadow: this.enableShadow,
+              });
+              jewel.position.set(side * (20 + (i % 3) * 6.5), -6.5 + (i % 3) * 2.5, -10 - i * 18.5);
+              this.group.add(jewel);
+            }
+          } else {
+            // Fallback glowing amber crystals
+            const crystalCount = 24;
+            const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
+            const crystalMat = new THREE.MeshStandardMaterial({
+              color: 0xfbbf24,
+              emissive: 0xf97316,
+              emissiveIntensity: 0.45,
+              roughness: 0.25,
+              metalness: 0.15,
+            });
+            const crystalInst = new THREE.InstancedMesh(crystalGeo, crystalMat, crystalCount);
+            const cDummy = new THREE.Object3D();
+            for (let i = 0; i < crystalCount; i++) {
+              const side = i % 2 === 0 ? -1 : 1;
+              cDummy.position.set(
+                side * (20 + (i % 3) * 7),
+                -4 + (i % 3) * 3.5,
+                -8 - i * 12.5
+              );
+              cDummy.scale.set(0.75 + (i % 2) * 0.35, 1.5 + (i % 3) * 0.7, 0.75 + (i % 2) * 0.3);
+              cDummy.rotation.set((i % 3) * 0.18, i * 0.7, side * 0.24);
+              cDummy.updateMatrix();
+              crystalInst.setMatrixAt(i, cDummy.matrix);
+            }
+            crystalInst.instanceMatrix.needsUpdate = true;
+            crystalInst.castShadow = this.enableShadow;
+            this.group.add(crystalInst);
           }
-          crystalInst.instanceMatrix.needsUpdate = true;
-          crystalInst.castShadow = this.enableShadow;
-          this.group.add(crystalInst);
 
           // InstancedMesh: Distant low-poly crater silhouette ring around the horizon
           const ridgeCount = 16;
@@ -1192,28 +1267,59 @@
           { x: -38, z: -96, r: 18 },
           { x: 38, z: -118, r: 15 },
         ];
-        islands.forEach((isl) => {
+        islands.forEach((isl, islIdx) => {
           const mound = new THREE.Mesh(new THREE.SphereGeometry(isl.r, 20, 14), sandMat);
           mound.scale.set(1, 0.22, 1);
           mound.position.set(isl.x, -5.4, isl.z);
+          mound.receiveShadow = this.enableShadow;
           this.group.add(mound);
 
-          // Stylized rounded palm tree
-          const palm = new THREE.Group();
-          palm.position.set(isl.x, -2.5, isl.z);
-          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 7.5, 12), trunkMat);
-          trunk.position.y = 3.5;
-          trunk.rotation.z = isl.x < 0 ? -0.14 : 0.14;
-          palm.add(trunk);
-          for (let lf = 0; lf < 5; lf++) {
-            const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 10), leafMat);
-            leaf.scale.set(1.6, 0.32, 0.65);
-            const ang = (lf * Math.PI * 2) / 5;
-            leaf.position.set(Math.cos(ang) * 2.1, 7.2, Math.sin(ang) * 2.1);
-            leaf.rotation.y = -ang;
-            palm.add(leaf);
+          const modelsLib = FourWheel.models;
+          if (modelsLib && modelsLib.has('palm_tall')) {
+            const palmA = modelsLib.clone('palm_tall', {
+              targetHeight: 11.5,
+              rotY: islIdx * 1.4,
+              castShadow: this.enableShadow,
+            });
+            palmA.position.set(isl.x - 1.4, -2.5, isl.z);
+            this.group.add(palmA);
+
+            if (modelsLib.has('palm_bend')) {
+              const palmB = modelsLib.clone('palm_bend', {
+                targetHeight: 9.2,
+                rotY: islIdx * 1.9 + 2.1,
+                castShadow: this.enableShadow,
+              });
+              palmB.position.set(isl.x + (isl.x < 0 ? 2.6 : -2.6), -2.8, isl.z + 2.2);
+              this.group.add(palmB);
+            }
+            if (modelsLib.has('rock_large')) {
+              const shoreRock = modelsLib.clone('rock_large', {
+                targetHeight: 2.8,
+                rotY: islIdx * 0.9,
+                castShadow: this.enableShadow,
+              });
+              shoreRock.position.set(isl.x + 2.8, -3.4, isl.z - 2.4);
+              this.group.add(shoreRock);
+            }
+          } else {
+            // Fallback stylized rounded palm tree
+            const palm = new THREE.Group();
+            palm.position.set(isl.x, -2.5, isl.z);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 7.5, 12), trunkMat);
+            trunk.position.y = 3.5;
+            trunk.rotation.z = isl.x < 0 ? -0.14 : 0.14;
+            palm.add(trunk);
+            for (let lf = 0; lf < 5; lf++) {
+              const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 10), leafMat);
+              leaf.scale.set(1.6, 0.32, 0.65);
+              const ang = (lf * Math.PI * 2) / 5;
+              leaf.position.set(Math.cos(ang) * 2.1, 7.2, Math.sin(ang) * 2.1);
+              leaf.rotation.y = -ang;
+              palm.add(leaf);
+            }
+            this.group.add(palm);
           }
-          this.group.add(palm);
         });
 
         // Blue/White Start Grid Strip & Beach Balls on Start Plaza
@@ -1418,7 +1524,7 @@
             roughness: 0.45,
           });
         } else {
-          const usePaving = courseDef.id === 'volcano' && def.surface !== 'ice' && def.surface !== 'mud';
+          const usePaving = (courseDef.id === 'volcano' || courseDef.theme === 'caldera') && def.surface !== 'ice' && def.surface !== 'mud';
           mat = new THREE.MeshStandardMaterial({
             map: def.surface === 'ice' || def.surface === 'mud' ? null : (usePaving ? this.pavingTex : this.tileTex),
             color: def.color || 0x2563eb,
@@ -1434,7 +1540,63 @@
         mesh.position.copy(plat.pos);
         mesh.quaternion.copy(plat.quat);
 
-        if (def.trim) {
+        // Two-tone chamfered lower hull skirt so platforms have crafted solid thickness
+        if ((def.h || 1) >= 1.1 && def.surface !== 'finish' && def.surface !== 'lava' && def.surface !== 'bounce' && def.kind !== 'blinking') {
+          const hullColor = courseDef.theme === 'caldera' || courseDef.id === 'volcano' ? 0x1c1917 : 0x0f172a;
+          const hullH = Math.max(0.42, (def.h || 1.2) * 0.45);
+          const hullGeo = createRoundedBoxGeometry(
+            Math.max(1.2, (def.w || 4) - 0.55),
+            hullH,
+            Math.max(1.2, (def.d || 4) - 0.55),
+            Math.min(1.0, (def.w || 4) * 0.18, (def.d || 4) * 0.18),
+            0.12
+          );
+          const hullMesh = new THREE.Mesh(
+            hullGeo,
+            new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.65, metalness: 0.15 })
+          );
+          hullMesh.position.y = -(def.h || 1.2) * 0.42;
+          mesh.add(hullMesh);
+        }
+
+        // Racing barrier curbs or rounded guard rails along deck sides
+        const modelsLib = FourWheel.models;
+        const canPlaceBarriers =
+          !def.rx &&
+          !def.ry &&
+          !def.rz &&
+          (!def.kind || def.kind === 'box') &&
+          def.surface === 'normal' &&
+          (def.w || 4) >= 18 &&
+          (def.d || 4) >= 14 &&
+          courseDef.id !== 'volcano' &&
+          courseDef.theme !== 'caldera' &&
+          modelsLib &&
+          modelsLib.has('barrier_red') &&
+          modelsLib.has('barrier_white');
+
+        if (canPlaceBarriers) {
+          const topY = (def.h || 1.2) * 0.5;
+          const sideX = (def.w || 18) * 0.5 - 0.38;
+          const stepLen = 1.48;
+          const countPerSide = Math.max(3, Math.floor(((def.d || 14) - 2.0) / stepLen));
+          for (let bi = 0; bi < countPerSide; bi++) {
+            const zOff = -((countPerSide - 1) * stepLen) * 0.5 + bi * stepLen;
+            const key = bi % 2 === 0 ? 'barrier_red' : 'barrier_white';
+            [-sideX, sideX].forEach((sx) => {
+              const bar = modelsLib.clone(key, {
+                targetHeight: 0.66,
+                rotY: sx < 0 ? Math.PI / 2 : -Math.PI / 2,
+                castShadow: this.enableShadow,
+                receiveShadow: this.enableShadow,
+              });
+              if (bar) {
+                bar.position.set(sx, topY - 0.04, zOff);
+                mesh.add(bar);
+              }
+            });
+          }
+        } else if (def.trim) {
           const trimMat = new THREE.MeshStandardMaterial({ color: def.trim, roughness: 0.32, metalness: 0.1 });
           const railLen = Math.max(0.5, def.d - 1.0);
           const railGeo = new THREE.CylinderGeometry(0.22, 0.22, railLen, 12);
@@ -1475,11 +1637,13 @@
         this.group.add(mesh);
       }
 
-      // Start Gate Arch (wide enough for 6-racer Stumble-Guys spread, themed per arena)
+      // Start Gate Arch (aligned to start deck surface, wide enough for 6 racers)
       const isVolcanic = courseDef.id === 'volcano' || courseDef.theme === 'caldera';
+      const startDeck = courseDef.platforms && courseDef.platforms[0];
+      const archY = startDeck ? (startDeck.y || 0) + (startDeck.h || 1.2) * 0.5 : 0.2;
       const archPillar = isVolcanic ? 0x44403c : 0x38bdf8;
       const archBeam = isVolcanic ? 0xfacc15 : 0xf97316;
-      this._buildArch(0, 0.2, -7, 24, archPillar, archBeam);
+      this._buildArch(0, archY, -7, 24, archPillar, archBeam);
 
       // Corner turn markers (especially helpful on zig-zag courses like Neon Factory)
       if (courseDef.id === 'factory') {
@@ -1652,7 +1816,7 @@
         this.checkpoints.push(cpObj);
       }
 
-      // Build Coins (smooth beveled torus-rimmed tokens)
+      // Build Coins (CC0 Golden Coin GLB with soft glow halo, upright Y spin)
       const coinGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.16, 24);
       const coinRimGeo = new THREE.TorusGeometry(0.62, 0.08, 10, 24);
       const coinMat = new THREE.MeshStandardMaterial({
@@ -1662,17 +1826,30 @@
         metalness: 0.65,
         roughness: 0.22,
       });
+      const modelsLib = FourWheel.models;
+      const hasCoinGlb = modelsLib && modelsLib.has('coin_gold');
       for (let i = 0; i < courseDef.coins.length; i++) {
         const raw = courseDef.coins[i];
         const cx = Array.isArray(raw) ? raw[0] : raw.x;
         const cy = Array.isArray(raw) ? raw[1] : raw.y;
         const cz = Array.isArray(raw) ? raw[2] : raw.z;
         const coinGroup = new THREE.Group();
-        const disc = new THREE.Mesh(coinGeo, coinMat);
-        coinGroup.add(disc);
-        const rim = new THREE.Mesh(coinRimGeo, coinMat);
-        rim.rotation.x = Math.PI / 2;
-        coinGroup.add(rim);
+        if (hasCoinGlb) {
+          const glbCoin = modelsLib.clone('coin_gold', {
+            targetHeight: 1.25,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.22,
+            castShadow: this.enableShadow,
+          });
+          coinGroup.add(glbCoin);
+        } else {
+          const disc = new THREE.Mesh(coinGeo, coinMat);
+          coinGroup.add(disc);
+          const rim = new THREE.Mesh(coinRimGeo, coinMat);
+          rim.rotation.x = Math.PI / 2;
+          coinGroup.add(rim);
+          coinGroup.rotation.x = Math.PI / 2;
+        }
         const cHalo = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: this.sunGlowTex,
@@ -1683,14 +1860,21 @@
           })
         );
         cHalo.scale.set(2.2, 2.2, 1);
+        cHalo.position.y = hasCoinGlb ? 0.62 : 0;
         coinGroup.add(cHalo);
-        coinGroup.rotation.x = Math.PI / 2;
-        coinGroup.position.set(cx, cy, cz);
+        coinGroup.position.set(cx, cy - (hasCoinGlb ? 0.45 : 0), cz);
         this.group.add(coinGroup);
-        this.coins.push({ mesh: coinGroup, pos: new THREE.Vector3(cx, cy, cz), collected: false, phase: i * 0.6 });
+        this.coins.push({
+          mesh: coinGroup,
+          pos: new THREE.Vector3(cx, cy, cz),
+          baseY: cy - (hasCoinGlb ? 0.45 : 0),
+          spinY: hasCoinGlb,
+          collected: false,
+          phase: i * 0.6,
+        });
       }
 
-      // Build Mystery Item Crates (rounded bubbly dice)
+      // Build Mystery Item Crates (CC0 Toy-Car Item Box GLB with fallback rounded dice)
       const crateGeo = createRoundedBoxGeometry(1.38, 1.38, 1.38, 0.34, 0.16);
       const crateMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
@@ -1699,12 +1883,20 @@
         roughness: 0.22,
         metalness: 0.25,
       });
+      const hasBoxGlb = modelsLib && modelsLib.has('item_box');
       for (let i = 0; i < courseDef.itemCrates.length; i++) {
         const raw = courseDef.itemCrates[i];
         const kx = Array.isArray(raw) ? raw[0] : raw.x;
         const ky = Array.isArray(raw) ? raw[1] : raw.y;
         const kz = Array.isArray(raw) ? raw[2] : raw.z;
-        const mesh = new THREE.Mesh(crateGeo, crateMat);
+        const mesh = hasBoxGlb
+          ? modelsLib.clone('item_box', {
+              targetHeight: 1.45,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.28,
+              castShadow: this.enableShadow,
+            })
+          : new THREE.Mesh(crateGeo, crateMat);
         const crateHalo = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: this.cyanGlowTex,
@@ -1715,12 +1907,14 @@
           })
         );
         crateHalo.scale.set(2.8, 2.8, 1);
+        crateHalo.position.y = hasBoxGlb ? 0.72 : 0;
         mesh.add(crateHalo);
-        mesh.position.set(kx, ky, kz);
+        mesh.position.set(kx, ky - (hasBoxGlb ? 0.55 : 0), kz);
         this.group.add(mesh);
         this.crates.push({
           mesh,
           pos: new THREE.Vector3(kx, ky, kz),
+          baseY: ky - (hasBoxGlb ? 0.55 : 0),
           cooldown: 0,
           phase: i * 0.9,
         });
@@ -1730,6 +1924,48 @@
     _buildArch(x, y, z, width, colorA, colorB) {
       const group = new THREE.Group();
       group.position.set(x, y, z);
+      const modelsLib = FourWheel.models;
+      if (modelsLib && modelsLib.has('gate_start')) {
+        const gate = modelsLib.clone('gate_start', {
+          scale: 1,
+          castShadow: this.enableShadow,
+          receiveShadow: this.enableShadow,
+        });
+        gate.scale.set(15.2, 7.8, 9.0);
+        gate.position.set(0, 0, 0);
+        group.add(gate);
+        if (modelsLib.has('overhead_lights')) {
+          const lights = modelsLib.clone('overhead_lights', {
+            scale: 4.5,
+            castShadow: this.enableShadow,
+          });
+          lights.position.set(0, 8.6, 0.3);
+          group.add(lights);
+        }
+        if (modelsLib.has('flag_checkers')) {
+          [-width * 0.48, width * 0.48].forEach((fx) => {
+            const flag = modelsLib.clone('flag_checkers', {
+              targetHeight: 5.5,
+              castShadow: this.enableShadow,
+            });
+            flag.position.set(fx, 0.0, 0.6);
+            group.add(flag);
+          });
+        }
+        if (modelsLib.has('cone')) {
+          [-width * 0.46, width * 0.46].forEach((cx) => {
+            const cone = modelsLib.clone('cone', {
+              targetHeight: 1.35,
+              castShadow: this.enableShadow,
+            });
+            cone.position.set(cx, 0.0, 2.5);
+            group.add(cone);
+          });
+        }
+        this.group.add(group);
+        return;
+      }
+
       const pillarMat = new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.32 });
       const topMat = new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.3 });
 
@@ -1824,6 +2060,15 @@
       strip.position.set(0, 4.9, 0);
       group.add(strip);
 
+      const modelsLib = FourWheel.models;
+      if (modelsLib && modelsLib.has('flag_checkers')) {
+        [-5.8, 5.8].forEach((fx) => {
+          const fl = modelsLib.clone('flag_checkers', { targetHeight: 2.2, castShadow: this.enableShadow });
+          fl.position.set(fx, 5.0, 0);
+          group.add(fl);
+        });
+      }
+
       this.group.add(group);
       return {
         index,
@@ -1836,6 +2081,51 @@
     }
 
     _decorateFinish(mesh, def) {
+      const topY = (def.h || 1.6) * 0.5;
+      const modelsLib = FourWheel.models;
+      if (modelsLib && modelsLib.has('gate_finish')) {
+        const finGate = modelsLib.clone('gate_finish', {
+          scale: 1,
+          castShadow: this.enableShadow,
+          receiveShadow: this.enableShadow,
+        });
+        finGate.scale.set(15.5, 8.2, 9.2);
+        finGate.position.set(0, topY, -2);
+        mesh.add(finGate);
+
+        if (modelsLib.has('flag_checkers')) {
+          [-def.w * 0.42, def.w * 0.42].forEach((fx) => {
+            const flag = modelsLib.clone('flag_checkers', {
+              targetHeight: 6.2,
+              castShadow: this.enableShadow,
+            });
+            flag.position.set(fx, topY, -1.6);
+            mesh.add(flag);
+          });
+        }
+
+        if (modelsLib.has('trophy')) {
+          const pedestal = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.75, 2.1, 1.0, 20),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 })
+          );
+          pedestal.position.set(0, topY + 0.5, -7.2);
+          pedestal.receiveShadow = this.enableShadow;
+          mesh.add(pedestal);
+
+          const trophy = modelsLib.clone('trophy', {
+            targetHeight: 3.4,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.28,
+            castShadow: this.enableShadow,
+          });
+          trophy.position.set(0, topY + 1.1, -7.2);
+          mesh.add(trophy);
+          this.finishTrophy = trophy;
+        }
+        return;
+      }
+
       const postMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.22 });
       const bannerMat = new THREE.MeshStandardMaterial({
         color: 0xf97316,
@@ -1913,9 +2203,16 @@
       for (let i = 0; i < this.coins.length; i++) {
         const coin = this.coins[i];
         if (!coin.collected) {
-          coin.mesh.rotation.z = simTime * 2.8 + coin.phase;
-          coin.mesh.position.y = coin.pos.y + Math.sin(simTime * 3.2 + coin.phase) * 0.25;
+          if (coin.spinY) {
+            coin.mesh.rotation.y = simTime * 2.8 + coin.phase;
+          } else {
+            coin.mesh.rotation.z = simTime * 2.8 + coin.phase;
+          }
+          coin.mesh.position.y = (coin.baseY !== undefined ? coin.baseY : coin.pos.y) + Math.sin(simTime * 3.2 + coin.phase) * 0.25;
         }
+      }
+      if (this.finishTrophy) {
+        this.finishTrophy.rotation.y = simTime * 1.1;
       }
       for (let i = 0; i < this.crates.length; i++) {
         const cr = this.crates[i];
@@ -1925,8 +2222,8 @@
         }
         if (cr.mesh.visible) {
           cr.mesh.rotation.y = simTime * 1.9 + cr.phase;
-          cr.mesh.rotation.x = Math.sin(simTime * 1.3 + cr.phase) * 0.25;
-          cr.mesh.position.y = cr.pos.y + Math.sin(simTime * 2.6 + cr.phase) * 0.22;
+          cr.mesh.rotation.x = Math.sin(simTime * 1.3 + cr.phase) * 0.18;
+          cr.mesh.position.y = (cr.baseY !== undefined ? cr.baseY : cr.pos.y) + Math.sin(simTime * 2.6 + cr.phase) * 0.22;
         }
       }
       this.boostTex.offset.y -= 1.6 * dt;
