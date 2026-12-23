@@ -120,13 +120,14 @@
           this.mesh.dispose();
         }
         this.mesh.root.traverse((obj) => {
-          if (obj.geometry) obj.geometry.dispose();
+          if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedAsset)) {
+            obj.geometry.dispose();
+          }
           if (obj.material) {
-            if (Array.isArray(obj.material)) {
-              obj.material.forEach((m) => m && m.dispose());
-            } else {
-              obj.material.dispose();
-            }
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m && !(m.userData && m.userData.sharedAsset)) m.dispose();
+            });
           }
         });
         this.scene.remove(this.mesh.root);
