@@ -7,11 +7,11 @@
   const TMP_DESIRED_LOOK = new THREE.Vector3();
 
   const BOT_PROFILES = [
-    { name: 'RakaTurbo', rig: 'sport', color: 0x00d2ff, skill: 0.96, lane: -3.2 },
-    { name: 'BudiWheelie', rig: 'classic', color: 0x22c55e, skill: 0.91, lane: -1.6 },
-    { name: 'SintaDrift', rig: 'gamer', color: 0xec4899, skill: 0.99, lane: 1.6 },
-    { name: 'JokoRocket', rig: 'rocket', color: 0xeab308, skill: 0.94, lane: 3.2 },
-    { name: 'DikaPro', rig: 'gold', color: 0x8b5cf6, skill: 0.89, lane: 4.6 },
+    { name: 'RakaTurbo', rig: 'sport', charModel: 'char_male', color: 0x00d2ff, skill: 0.96, lane: -3.2 },
+    { name: 'BudiWheelie', rig: 'classic', charModel: 'char_male', color: 0x22c55e, skill: 0.91, lane: -1.6 },
+    { name: 'SintaDrift', rig: 'gamer', charModel: 'char_female', color: 0xec4899, skill: 0.99, lane: 1.6 },
+    { name: 'JokoRocket', rig: 'rocket', charModel: 'char_male', color: 0xeab308, skill: 0.94, lane: 3.2 },
+    { name: 'DikaPro', rig: 'gold', charModel: 'char_female', color: 0x8b5cf6, skill: 0.89, lane: 4.6 },
   ];
 
   const ACHIEVEMENTS = [
@@ -1162,8 +1162,13 @@
       for (let i = 0; i < this.projectiles.length; i++) {
         const pr = this.projectiles[i].mesh;
         this.scene.remove(pr);
-        if (pr.geometry) pr.geometry.dispose();
-        if (pr.material) pr.material.dispose();
+        pr.traverse((obj) => {
+          if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedAsset)) obj.geometry.dispose();
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => m && !(m.userData && m.userData.sharedAsset) && m.dispose());
+          }
+        });
       }
       if (this.ghostPlayer) {
         this.ghostPlayer.dispose();
@@ -1315,7 +1320,7 @@
           botPhys.checkpointPos.copy(botPos);
           botPhys.checkpointYaw = courseDef.startYaw;
 
-          const botMesh = new FourWheel.wheelchair.WheelchairMesh(prof.rig, prof.color, highQ);
+          const botMesh = new FourWheel.wheelchair.WheelchairMesh(prof.rig, prof.color, highQ, 'none', prof.charModel || 'char_male');
           this.scene.add(botMesh.root);
 
           const botObj = {
@@ -1587,10 +1592,21 @@
       const start = racer.phys.pos.clone().add(new THREE.Vector3(fx * 1.4, 1.3, fz * 1.4));
       const vel = new THREE.Vector3(fx * 28 + racer.phys.vel.x * 0.4, 7.5, fz * 28 + racer.phys.vel.z * 0.4);
 
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.42, 12, 10),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
-      );
+      const modelsLib = FourWheel.models;
+      let mesh;
+      if (modelsLib && modelsLib.has('bomb')) {
+        mesh = modelsLib.clone('bomb', {
+          targetHeight: 0.95,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.6,
+          castShadow: false,
+        });
+      } else {
+        mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+      }
       mesh.position.copy(start);
       this.scene.add(mesh);
 
@@ -1649,8 +1665,13 @@
         if (explode) {
           this._detonateShock(pr.pos, pr.owner);
           this.scene.remove(pr.mesh);
-          if (pr.mesh.geometry) pr.mesh.geometry.dispose();
-          if (pr.mesh.material) pr.mesh.material.dispose();
+          pr.mesh.traverse((obj) => {
+            if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedAsset)) obj.geometry.dispose();
+            if (obj.material) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => m && !(m.userData && m.userData.sharedAsset) && m.dispose());
+            }
+          });
           this.projectiles.splice(i, 1);
         }
       }
@@ -2031,11 +2052,11 @@
         const target = this.playerRacer.phys.pos;
         const sway = Math.sin(this.simTime * 0.32) * 0.45;
         this.camera.position.set(
-          target.x + Math.sin(sway) * 7.8,
-          target.y + 4.4,
-          target.z + Math.cos(sway) * 7.8
+          target.x + Math.sin(sway) * 6.4,
+          target.y + 3.4,
+          target.z + Math.cos(sway) * 6.4
         );
-        this.camera.lookAt(target.x, target.y + 2.2, target.z - 26);
+        this.camera.lookAt(target.x, target.y + 1.35, target.z - 16);
         return;
       }
 
@@ -2140,7 +2161,7 @@
     }
   }
 
-  function bootstrap() {
+  async function bootstrap() {
     if (!global.THREE) {
       const status = document.getElementById('boot-status');
       const err = document.getElementById('boot-error');
@@ -2148,11 +2169,17 @@
       if (err) err.classList.remove('hidden');
       return;
     }
+    const status = document.getElementById('boot-status');
     try {
+      if (FourWheel.models && typeof FourWheel.models.preloadAll === 'function') {
+        if (status) status.textContent = 'Memuat model 3D & lintasan...';
+        await FourWheel.models.preloadAll(4000, (done, total) => {
+          if (status) status.textContent = `Memuat model 3D (${done}/${total})...`;
+        });
+      }
       FourWheel.game = new FourWheelGame();
     } catch (err) {
       console.error(err);
-      const status = document.getElementById('boot-status');
       const errEl = document.getElementById('boot-error');
       if (status) status.textContent = 'Terjadi kesalahan saat memulai WebGL.';
       if (errEl) errEl.classList.remove('hidden');
