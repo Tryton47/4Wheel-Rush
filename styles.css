@@ -580,7 +580,10 @@ select:focus-visible {
 .progress-fill {
   width: 0%;
   height: 100%;
+  border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-alt), var(--lime));
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  transition: width 0.14s ease-out;
 }
 
 .hud-center-wrap {
