@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fourwheel-rush-v2';
+const CACHE_NAME = 'fourwheel-rush-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './icon.svg',
   './manifest.json',
   './js/audio.js',
+  './js/models.js',
   './js/physics.js',
   './js/wheelchair.js',
   './js/courses.js',
