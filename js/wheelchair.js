@@ -208,6 +208,42 @@
     return { holder, spinGroup };
   }
 
+  function createLedSpinner(radius, rimColor, camberAngle, glowRim) {
+    const holder = new THREE.Group();
+    holder.rotation.z = camberAngle || 0;
+
+    const spinGroup = new THREE.Group();
+    holder.add(spinGroup);
+
+    const rimGeo = new THREE.TorusGeometry(radius, 0.022, 8, 22);
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: rimColor,
+      emissive: glowRim ? rimColor : 0x000000,
+      emissiveIntensity: glowRim ? 0.55 : 0.12,
+      roughness: 0.24,
+      metalness: 0.78,
+    });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.y = Math.PI / 2;
+    spinGroup.add(rim);
+
+    const hub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.068, 0.08, 12),
+      rimMat
+    );
+    hub.rotation.z = Math.PI / 2;
+    spinGroup.add(hub);
+
+    const spokeGeo = new THREE.CylinderGeometry(0.014, 0.014, radius * 1.92, 6);
+    for (let i = 0; i < 6; i++) {
+      const spoke = new THREE.Mesh(spokeGeo, rimMat);
+      spoke.rotation.x = (i * Math.PI) / 6;
+      spinGroup.add(spoke);
+    }
+
+    return { holder, spinGroup };
+  }
+
   class WheelchairMesh {
     constructor(rigId, driverColorHex, enableShadow) {
       this.root = new THREE.Group();
@@ -225,6 +261,12 @@
       this.driverColor = driverColorHex || 0xff6b2b;
       this.hatId = arguments[3] || 'none';
       this.enableShadow = enableShadow !== false;
+      this.driverModelId = arguments[4] || 'char_male';
+      this.charTorsoBone = null;
+      this.charArmLBone = null;
+      this.charArmRBone = null;
+      this.charHeadBone = null;
+      this.charWrapper = null;
 
       // Ground contact blob shadow
       const shadowGeo = new THREE.CircleGeometry(0.95, 18);
@@ -261,16 +303,16 @@
       const disposedGeos = new Set();
       const disposedMats = new Set();
       node.traverse((obj) => {
-        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.sharedAsset) && !disposedGeos.has(obj.geometry)) {
           disposedGeos.add(obj.geometry);
           obj.geometry.dispose();
         }
         if (obj.material) {
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => {
-            if (!m || disposedMats.has(m)) return;
+            if (!m || (m.userData && m.userData.sharedAsset) || disposedMats.has(m)) return;
             disposedMats.add(m);
-            if (m.map && m.map !== _flameGlowTex) {
+            if (m.map && m.map !== _flameGlowTex && !(m.map.userData && m.map.userData.sharedAsset)) {
               m.map.dispose();
             }
             m.dispose();
@@ -279,17 +321,24 @@
       });
     }
 
-    setAppearance(rigId, driverColorHex, hatId) {
+    setAppearance(rigId, driverColorHex, hatId, driverModelId) {
       const nextHat = hatId !== undefined ? hatId : this.hatId;
-      if (this.rigId === rigId && this.driverColor === driverColorHex && this.hatId === nextHat) return;
+      const nextChar = driverModelId !== undefined ? driverModelId : this.driverModelId;
+      if (this.rigId === rigId && this.driverColor === driverColorHex && this.hatId === nextHat && this.driverModelId === nextChar) return;
       this.rigId = rigId;
       this.driverColor = driverColorHex;
       this.hatId = nextHat;
+      this.driverModelId = nextChar;
       this._disposeNode(this.chassis);
       while (this.chassis.children.length > 0) {
         this.chassis.remove(this.chassis.children[0]);
       }
       this.flames = [];
+      this.charTorsoBone = null;
+      this.charArmLBone = null;
+      this.charArmRBone = null;
+      this.charHeadBone = null;
+      this.charWrapper = null;
       if (this.auraRing && this.auraRing.material) {
         this.auraRing.material.color.setHex(getRigDef(this.rigId).accentColor);
       }
@@ -300,10 +349,60 @@
       this._disposeNode(this.root);
     }
 
+    _attachHatMesh(parent, yTop, zOff, scaleFactor, facingSign) {
+      const s = scaleFactor || 1;
+      const dir = facingSign !== undefined ? facingSign : 1;
+      if (this.hatId === 'crown') {
+        const crownMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.78, roughness: 0.22 });
+        const base = new THREE.Mesh(new THREE.TorusGeometry(0.16 * s, 0.044 * s, 12, 22), crownMat);
+        base.rotation.x = Math.PI / 2;
+        base.position.set(0, yTop, zOff);
+        parent.add(base);
+        for (let i = 0; i < 4; i++) {
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.048 * s, 12, 10), crownMat);
+          const ang = (i * Math.PI) / 2;
+          orb.position.set(Math.cos(ang) * 0.15 * s, yTop + 0.06 * s, zOff + Math.sin(ang) * 0.15 * s);
+          parent.add(orb);
+        }
+      } else if (this.hatId === 'horns') {
+        const hornMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.2, roughness: 0.28 });
+        const hornL = new THREE.Mesh(new THREE.TorusGeometry(0.11 * s, 0.036 * s, 10, 16, Math.PI * 0.7), hornMat);
+        hornL.position.set(-0.16 * s, yTop - 0.015 * s, zOff);
+        hornL.rotation.z = 2.1;
+        parent.add(hornL);
+        const hornR = new THREE.Mesh(new THREE.TorusGeometry(0.11 * s, 0.036 * s, 10, 16, Math.PI * 0.7), hornMat);
+        hornR.position.set(0.16 * s, yTop - 0.015 * s, zOff);
+        hornR.rotation.z = -0.3;
+        parent.add(hornR);
+      } else if (this.hatId === 'cap') {
+        const capMat = new THREE.MeshStandardMaterial({ color: this.driverColor || 0x0ea5e9, roughness: 0.35 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.195 * s, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), capMat);
+        dome.scale.set(1.22, 0.95, 1.02);
+        dome.position.set(0, yTop - 0.11 * s, zOff);
+        parent.add(dome);
+        const brim = new THREE.Mesh(new THREE.SphereGeometry(0.165 * s, 16, 12), capMat);
+        brim.scale.set(1.15, 0.18, 0.9);
+        brim.position.set(0, yTop - 0.05 * s, zOff + dir * 0.18 * s);
+        parent.add(brim);
+      }
+    }
+
     _buildModel() {
       const rig = getRigDef(this.rigId);
       const metalness = this.rigId === 'gold' ? 0.85 : 0.55;
       const roughness = this.rigId === 'gold' ? 0.22 : 0.36;
+
+      const modelsLib = FourWheel.models;
+      const wcKey =
+        this.rigId === 'rocket'
+          ? 'wheelchair_power_deluxe'
+          : this.rigId === 'cyber' || this.rigId === 'tank'
+          ? 'wheelchair_power'
+          : this.rigId === 'gamer' || this.rigId === 'gold'
+          ? 'wheelchair_deluxe'
+          : 'wheelchair_classic';
+
+      const useGlbHero = modelsLib && modelsLib.has(wcKey) && modelsLib.has(this.driverModelId);
 
       const frameMat = new THREE.MeshStandardMaterial({
         color: rig.frameColor,
@@ -318,6 +417,158 @@
         emissiveIntensity: this.rigId === 'gamer' ? 0.35 : 0,
       });
       const cushionMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+
+      if (useGlbHero) {
+        // Real CC0 Kenney Wheelchair GLB + Aligned Spinning Neon Spokes + Posed CC0 Driver
+        const wcMesh = modelsLib.clone(wcKey, {
+          targetHeight: wcKey === 'wheelchair_power_deluxe' ? 1.18 : 1.08,
+          rotY: Math.PI,
+          castShadow: this.enableShadow,
+          receiveShadow: this.enableShadow,
+        });
+        this.chassis.add(wcMesh);
+
+        // Color-coded front sport bumper matching equipped rig
+        const bumper = new THREE.Mesh(createCapsule(0.045, 0.74), accentMat);
+        bumper.rotation.z = Math.PI / 2;
+        bumper.position.set(0, 0.28, -0.58);
+        bumper.castShadow = this.enableShadow;
+        this.chassis.add(bumper);
+
+        const hubCfg =
+          wcKey === 'wheelchair_deluxe'
+            ? { x: 0.64, y: 0.40, z: -0.01, r: 0.32 }
+            : wcKey === 'wheelchair_classic'
+            ? { x: 0.56, y: 0.32, z: 0.14, r: 0.28 }
+            : { x: 0.54, y: 0.37, z: 0.11, r: 0.30 };
+
+        const camber = this.rigId === 'sport' ? 0.08 : 0.02;
+        const rearRimColor = this.rigId === 'gold' ? 0xfef08a : rig.accentColor;
+        const hasLedRim = ['gamer', 'cyber', 'neon', 'rocket', 'gold'].includes(this.rigId);
+        const leftRear = createLedSpinner(hubCfg.r, rearRimColor, camber, hasLedRim);
+        leftRear.holder.position.set(-hubCfg.x, hubCfg.y, hubCfg.z);
+        this.chassis.add(leftRear.holder);
+        this.leftWheel = leftRear.spinGroup;
+
+        const rightRear = createLedSpinner(hubCfg.r, rearRimColor, -camber, hasLedRim);
+        rightRear.holder.position.set(hubCfg.x, hubCfg.y, hubCfg.z);
+        this.chassis.add(rightRear.holder);
+        this.rightWheel = rightRear.spinGroup;
+
+        // Compact caster pivots for steering animation
+        const casterGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10);
+        const casterMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+        this.casterL = new THREE.Group();
+        this.casterL.position.set(-0.38, 0.11, -0.44);
+        const cwl = new THREE.Mesh(casterGeo, casterMat);
+        cwl.rotation.z = Math.PI / 2;
+        this.casterL.add(cwl);
+        this.chassis.add(this.casterL);
+
+        this.casterR = new THREE.Group();
+        this.casterR.position.set(0.38, 0.11, -0.44);
+        this.casterR.add(cwl.clone());
+        this.chassis.add(this.casterR);
+
+        // Dual/Single Thruster Nozzles & Plasma Flames
+        const nozzleCount = this.rigId === 'rocket' ? 2 : 1;
+        const nozzleGeo = new THREE.CylinderGeometry(0.085, 0.115, 0.32, 16);
+        const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.25 });
+        const flameGeo = createCapsule(0.11, 0.54);
+        const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a });
+        for (let i = 0; i < nozzleCount; i++) {
+          const offsetX = nozzleCount === 2 ? (i === 0 ? -0.22 : 0.22) : 0;
+          const nozzle = new THREE.Mesh(nozzleGeo, nozzleMat);
+          nozzle.rotation.x = Math.PI / 2;
+          nozzle.position.set(offsetX, 0.48, 0.62);
+          nozzle.castShadow = this.enableShadow;
+          this.chassis.add(nozzle);
+
+          const flame = new THREE.Mesh(flameGeo, flameMat);
+          flame.rotation.x = Math.PI / 2;
+          flame.position.set(offsetX, 0.48, 1.02);
+          flame.visible = false;
+          const glow = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: getFlameGlowTexture(),
+              transparent: true,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          glow.scale.set(0.95, 1.1, 1);
+          flame.add(glow);
+          this.chassis.add(flame);
+          this.flames.push(flame);
+        }
+
+        // Seated CC0 Character Driver snugly resting on 0.38m wheelchair cushion
+        this.driverGroup = new THREE.Group();
+        this.driverGroup.position.set(0, 0.05, 0.03);
+        this.chassis.add(this.driverGroup);
+
+        const charMesh = modelsLib.clone(this.driverModelId, {
+          targetHeight: 1.32,
+          rotY: Math.PI,
+          castShadow: this.enableShadow,
+          receiveShadow: this.enableShadow,
+        });
+        this.driverGroup.add(charMesh);
+        this.charWrapper = charMesh;
+
+        const legL = modelsLib.findNode(charMesh, 'leg-left');
+        const legR = modelsLib.findNode(charMesh, 'leg-right');
+        const torsoB = modelsLib.findNode(charMesh, 'torso');
+        const armL = modelsLib.findNode(charMesh, 'arm-left');
+        const armR = modelsLib.findNode(charMesh, 'arm-right');
+        const headB = modelsLib.findNode(charMesh, 'head');
+
+        if (legL) legL.rotation.x = -1.35;
+        if (legR) legR.rotation.x = -1.35;
+        if (armL) {
+          armL.rotation.x = -0.82;
+          armL.rotation.z = 0.18;
+        }
+        if (armR) {
+          armR.rotation.x = -0.82;
+          armR.rotation.z = -0.18;
+        }
+        if (torsoB) {
+          const scarf = new THREE.Mesh(
+            new THREE.TorusGeometry(0.112, 0.026, 10, 20),
+            new THREE.MeshStandardMaterial({ color: this.driverColor, roughness: 0.38 })
+          );
+          scarf.rotation.x = Math.PI / 2;
+          scarf.position.set(0, 0.15, 0.015);
+          torsoB.add(scarf);
+        }
+
+        this.charTorsoBone = torsoB;
+        this.charArmLBone = armL;
+        this.charArmRBone = armR;
+        this.charHeadBone = headB;
+        this.torsoPivot = torsoB || new THREE.Group();
+        this.leftArm = armL || new THREE.Group();
+        this.rightArm = armR || new THREE.Group();
+
+        // Mount sunglasses & selectable hat cleanly on character head bone
+        if (headB) {
+          if (modelsLib.has('sunglasses') && this.hatId === 'none') {
+            const shades = modelsLib.clone('sunglasses', {
+              scale: 1.02,
+              groundY: false,
+              centerXZ: false,
+              castShadow: this.enableShadow,
+            });
+            shades.position.set(0, 0.145, 0.095);
+            headB.add(shades);
+          }
+          if (this.hatId !== 'none') {
+            this._attachHatMesh(headB, 0.32, 0.0, 0.88, 1);
+          }
+        }
+        return;
+      }
 
       // Seat & Smooth Tubular Base Frame
       const seat = new THREE.Mesh(createSmoothBox(0.84, 0.14, 0.84, 0.2, 0.05), cushionMat);
@@ -598,20 +849,37 @@
 
       // Driver expressive leaning & arm pumping
       const pump = phys.grounded && Math.abs(fwdSpeed) > 2 ? Math.sin(simTime * 14) * 0.16 : 0;
-      if (phys.finished) {
-        this.leftArm.rotation.x = -2.4;
-        this.rightArm.rotation.x = -2.4;
-        this.torsoPivot.rotation.x = Math.sin(simTime * 8) * 0.1;
-      } else if (!phys.grounded) {
-        this.leftArm.rotation.x = -1.7;
-        this.rightArm.rotation.x = -1.7;
-        this.torsoPivot.rotation.x = -0.18;
+      if (this.charTorsoBone) {
+        if (phys.finished) {
+          if (this.charArmLBone) this.charArmLBone.rotation.x = -2.6;
+          if (this.charArmRBone) this.charArmRBone.rotation.x = -2.6;
+          this.charTorsoBone.rotation.x = Math.sin(simTime * 8) * 0.1;
+        } else if (!phys.grounded) {
+          if (this.charArmLBone) this.charArmLBone.rotation.x = -2.2;
+          if (this.charArmRBone) this.charArmRBone.rotation.x = -2.2;
+          this.charTorsoBone.rotation.x = 0.22;
+        } else {
+          if (this.charArmLBone) this.charArmLBone.rotation.x = -0.82 + pump;
+          if (this.charArmRBone) this.charArmRBone.rotation.x = -0.82 - pump;
+          this.charTorsoBone.rotation.x = phys.isBoosting ? -0.18 : FourWheel.physics.clamp(fwdSpeed * 0.01, -0.12, 0.22);
+        }
+        this.charTorsoBone.rotation.z = (inputSteer || 0) * 0.16;
       } else {
-        this.leftArm.rotation.x = 0.72 + pump;
-        this.rightArm.rotation.x = 0.72 - pump;
-        this.torsoPivot.rotation.x = phys.isBoosting ? 0.22 : FourWheel.physics.clamp(-fwdSpeed * 0.012, -0.3, 0.15);
+        if (phys.finished) {
+          this.leftArm.rotation.x = -2.4;
+          this.rightArm.rotation.x = -2.4;
+          this.torsoPivot.rotation.x = Math.sin(simTime * 8) * 0.1;
+        } else if (!phys.grounded) {
+          this.leftArm.rotation.x = -1.7;
+          this.rightArm.rotation.x = -1.7;
+          this.torsoPivot.rotation.x = -0.18;
+        } else {
+          this.leftArm.rotation.x = 0.72 + pump;
+          this.rightArm.rotation.x = 0.72 - pump;
+          this.torsoPivot.rotation.x = phys.isBoosting ? 0.22 : FourWheel.physics.clamp(-fwdSpeed * 0.012, -0.3, 0.15);
+        }
+        this.torsoPivot.rotation.z = -(inputSteer || 0) * 0.18;
       }
-      this.torsoPivot.rotation.z = -(inputSteer || 0) * 0.18;
 
       // Thruster flames
       const showFlame = phys.isBoosting || phys.boostPadTimer > 0;
