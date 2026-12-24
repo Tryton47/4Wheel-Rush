@@ -1438,7 +1438,8 @@
 
       // Show HUD & Countdown
       this.el.hud.classList.remove('hidden');
-      this.el.hudCourseTag.textContent = courseDef.name.toUpperCase();
+      const diffLabel = this.mode === 'race' ? ` • ${this._getBotDifficulty().label.toUpperCase()}` : ' • HARDCORE';
+      this.el.hudCourseTag.textContent = courseDef.name.toUpperCase() + diffLabel;
       this.el.hudPrimaryLabel.textContent = this.mode === 'race' ? 'POSISI' : 'KETINGGIAN';
       this.el.hudCoins.textContent = String(this.save.coins);
       this._updateGadgetHud();
@@ -1465,12 +1466,17 @@
       if (ev === 'jump') {
         FourWheel.audio.playJump();
         this.particles.emitDust(p.pos, 0xe2e8f0);
+      } else if (ev === 'boost_start') {
+        FourWheel.audio.playBoostStart();
+        this.particles.emitTrailBurst(p.pos, p.yaw, 0xf97316);
+        this._flashScreen('boost');
       } else if (ev === 'airhop') {
         FourWheel.audio.playAirHop();
         this.particles.emitBurst(p.pos, 8, [0x38bdf8, 0xffffff], 6, 8);
       } else if (ev === 'land') {
         FourWheel.audio.playLand(val || 0.4);
         this.particles.emitBurst(p.pos, 6, [0xe2e8f0, 0xcbd5e1], 4.5, 10);
+        if ((val || 0) > 0.38) this.particles.emitLandingRing(p.pos, val, 0xe2e8f0);
         if (val > 0.65) this.cameraShake = Math.max(this.cameraShake, 0.16);
       } else if (ev === 'stunt') {
         this.stuntCombo = Math.min(8, (this.stuntCombo || 0) + 1);
@@ -1486,6 +1492,7 @@
         }
         FourWheel.audio.playStunt(this.stuntCombo);
         this.particles.emitBurst(p.pos, 16, [0xfbbf24, 0x38bdf8, 0xff6b2b], 9, 12);
+        this.particles.emitLandingRing(p.pos, 0.95, 0xfbbf24);
         this._showToast(this.stuntCombo > 1 ? `STUNT COMBO x${this.stuntCombo}!` : 'AIR STUNT +BOOST!');
         this._unlockAchievement('stunt_pro');
       } else if (ev === 'bumper') {
@@ -1496,6 +1503,8 @@
       } else if (ev === 'lava') {
         FourWheel.audio.playLavaSizzle();
         this.cameraShake = Math.max(this.cameraShake, 0.28);
+        this.hitstopTimer = 0.04;
+        this._flashScreen('hit');
         this.particles.emitBurst(p.pos, 14, [0xf97316, 0xfacc15, 0xef4444], 10, 12);
         this._showToast('PANAS! LAVA!');
       } else if (ev === 'bounce') {
@@ -1503,18 +1512,25 @@
         this.particles.emitBurst(p.pos, 12, [0xec4899, 0xfef08a], 8, 12);
       } else if (ev === 'boostpad') {
         FourWheel.audio.playBoostPad();
+        this._flashScreen('boost');
         this.particles.emitBurst(p.pos, 10, [0x38bdf8, 0xffffff], 8, 8);
       } else if (ev === 'hit') {
         FourWheel.audio.playHit();
         this.cameraShake = 0.45;
+        this.hitstopTimer = 0.05;
+        this._flashScreen('hit');
         this.particles.emitBurst(p.pos, 14, [0xef4444, 0xfacc15], 10, 14);
         this._showToast('TERPENTAL!');
       } else if (ev === 'fall') {
         FourWheel.audio.playFall();
+        this._flashScreen('hit');
         this._showToast(this.mode === 'hardcore' ? 'JATUH! KEMBALI KE START!' : 'JATUH! RESPAWN...');
       } else if (ev === 'respawn') {
         this.playerRacer.rankWpIndex = this._findNearestWaypointIdx(p.pos);
+        FourWheel.audio.playRespawn();
+        this._flashScreen('respawn');
         this.particles.emitBurst(p.pos, 10, [0x38bdf8, 0xffffff], 6, 8);
+        this.particles.emitLandingRing(p.pos, 0.85, 0x38bdf8);
       }
     }
 
@@ -1555,9 +1571,12 @@
       if (!this.playerRacer || this.state !== 'playing') return;
       const p = this.playerRacer.phys;
       p.resetTo(p.checkpointPos, p.checkpointYaw);
+      p.invulnTimer = 1.25;
       this.playerRacer.rankWpIndex = this._findNearestWaypointIdx(p.pos);
-      FourWheel.audio.playJump();
+      FourWheel.audio.playRespawn();
+      this._flashScreen('respawn');
       this.particles.emitBurst(p.pos, 10, [0x38bdf8, 0xffffff], 6, 8);
+      this.particles.emitLandingRing(p.pos, 0.85, 0x38bdf8);
     }
 
     togglePause(forceState) {
@@ -1955,7 +1974,7 @@
               this.particles.emitBurst(hitPoint, burstCount, [0xfbbf24, 0xf8fafc, 0xf97316], 5.5, 11);
               if (this.simTime - (this.lastBumpSoundTime || -1) > 0.2) {
                 this.lastBumpSoundTime = this.simTime;
-                FourWheel.audio.playLand(0.45);
+                FourWheel.audio.playBotBump();
                 this.cameraShake = Math.max(this.cameraShake, 0.1);
               }
             }
@@ -2008,7 +2027,8 @@
       this.particles.emitConfetti(pPos.clone().add(new THREE.Vector3(0, 2, 0)), 52);
 
       const rank = this._computeRaceRank();
-      let placementBonus = this.mode === 'hardcore' ? 90 : Math.max(20, (7 - rank) * 25);
+      const diff = this._getBotDifficulty();
+      let placementBonus = this.mode === 'hardcore' ? 90 : Math.round(Math.max(20, (7 - rank) * 25) * diff.coinMult);
       if (this.isDailyRun) {
         if (this.dailyModifier && this.dailyModifier.id === 'coins') {
           this.sessionCoins *= 2;
