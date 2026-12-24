@@ -348,6 +348,22 @@
       this._noiseBurst(0.24, 480, 'lowpass', 0.07, 0.04);
     }
 
+    playBoostStart() {
+      this._noiseBurst(0.14, 1450, 'bandpass', 0.09, 0);
+      this._tone(240, 760, 0.16, 'sawtooth', 0.08, 0);
+      this._tone(420, 980, 0.12, 'triangle', 0.07, 0.03);
+    }
+
+    playBotBump() {
+      this._tone(160, 72, 0.09, 'triangle', 0.11, 0);
+      this._noiseBurst(0.05, 520, 'lowpass', 0.06, 0);
+    }
+
+    playRespawn() {
+      this._tone(440, 660, 0.1, 'sine', 0.11, 0);
+      this._tone(660, 990, 0.16, 'triangle', 0.1, 0.06);
+    }
+
     playWin() {
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((n, i) => {
