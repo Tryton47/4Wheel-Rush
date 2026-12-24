@@ -394,6 +394,7 @@
 
       this.tumbleTimer = 0;
       this.knockCooldown = 0;
+      this.invulnTimer = 0;
       this.boostPadTimer = 0;
 
       this.checkpointPos = new THREE.Vector3(0, 1, 0);
@@ -423,6 +424,7 @@
       this.jumpBufferTimer = 0;
       this.tumbleTimer = 0;
       this.knockCooldown = 0;
+      this.invulnTimer = 0;
       this.boostPadTimer = 0;
       this.wheeliePitch = 0;
       this.visualRoll = 0;
@@ -442,6 +444,7 @@
       this.prevPos.copy(this.pos);
 
       if (this.knockCooldown > 0) this.knockCooldown -= dt;
+      if (this.invulnTimer > 0) this.invulnTimer -= dt;
       if (this.boostPadTimer > 0) this.boostPadTimer -= dt;
       if (this.jumpBufferTimer > 0) this.jumpBufferTimer -= dt;
 
@@ -454,6 +457,7 @@
         this.respawnTimer -= dt;
         if (this.respawnTimer <= 0) {
           this.resetTo(this.checkpointPos, this.checkpointYaw);
+          this.invulnTimer = 1.25;
           if (this.onEvent) this.onEvent('respawn');
         }
         return;
@@ -503,24 +507,28 @@
       const lateralSpeed = this.vel.x * rightX + this.vel.z * rightZ;
 
       // Boost / Wheelie logic
-      const wantsBoost = canControl && input.boost && this.boostEnergy > 1;
+      const wasBoosting = this.isBoosting;
+      const wantsBoost = canControl && input.boost && this.boostEnergy > (wasBoosting ? 1 : 4);
       if (wantsBoost) {
         this.isBoosting = true;
+        if (!wasBoosting && this.onEvent) {
+          this.onEvent('boost_start');
+        }
         this.boostEnergy = Math.max(0, this.boostEnergy - this.stats.boostDrain * dt);
       } else {
         this.isBoosting = false;
-        const regenRate = this.grounded ? 7.5 : 3;
+        const regenRate = this.grounded ? 8.0 : 3.2;
         this.boostEnergy = Math.min(100, this.boostEnergy + regenRate * dt);
       }
 
       if (canControl) {
-        const turnFactor = this.grounded ? 1.0 : 0.62;
-        const speedTurnAssist = Math.abs(forwardSpeed) < 2 ? 0.85 : 1.0;
+        const turnFactor = this.grounded ? 1.0 : 0.65;
+        const speedTurnAssist = Math.abs(forwardSpeed) < 2 ? 0.88 : 1.0;
         const targetYawRate = -steerInput * this.stats.turnRate * turnFactor * speedTurnAssist;
-        this.angularYaw = lerp(this.angularYaw, targetYawRate, Math.min(1, dt * 14));
+        this.angularYaw = lerp(this.angularYaw, targetYawRate, Math.min(1, dt * 16));
         this.yaw += this.angularYaw * dt;
       } else {
-        this.angularYaw = lerp(this.angularYaw, 0, Math.min(1, dt * 6));
+        this.angularYaw = lerp(this.angularYaw, 0, Math.min(1, dt * 7));
       }
 
       // Recompute basis after yaw update
@@ -793,7 +801,7 @@
       }
 
       // 4. Hazard Collisions (Sweepers & Pendulums)
-      if (this.knockCooldown <= 0) {
+      if (this.knockCooldown <= 0 && this.invulnTimer <= 0) {
         for (let i = 0; i < hazards.length; i++) {
           const h = hazards[i];
           if (h.kind === 'sweeper') {
