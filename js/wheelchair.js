@@ -1032,7 +1032,29 @@
       r.maxScale = maxRadius || 6.5;
     }
 
+    emitLandingRing(pos, intensity, color) {
+      const r = this.rings[this.ringCursor];
+      this.ringCursor = (this.ringCursor + 1) % this.rings.length;
+      const strength = Math.max(0.35, Math.min(1, intensity || 0.6));
+      r.mesh.position.set(pos.x, pos.y + 0.12, pos.z);
+      r.mesh.scale.setScalar(0.35);
+      r.mesh.material.color.setHex(color || 0xe2e8f0);
+      r.mesh.material.opacity = 0.65 * strength;
+      r.mesh.visible = true;
+      r.life = 0.34;
+      r.maxLife = 0.34;
+      r.maxScale = 1.8 + strength * 1.9;
+    }
+
+    emitTrailBurst(pos, yaw, color) {
+      const bx = Math.sin(yaw) * 0.65;
+      const bz = Math.cos(yaw) * 0.65;
+      const origin = new THREE.Vector3(pos.x + bx, pos.y + 0.42, pos.z + bz);
+      this.emitBurst(origin, 8, [color || 0xf97316, 0xfef08a, 0xffffff], 7.5, 4);
+    }
+
     update(dt) {
+      const shrink = Math.pow(0.4, dt);
       for (let i = 0; i < this.particles.length; i++) {
         const p = this.particles[i];
         if (p.life <= 0) continue;
@@ -1047,7 +1069,7 @@
         p.mesh.rotation.y += p.spin.y * dt;
         const t = p.life / p.maxLife;
         p.mesh.material.opacity = t;
-        p.mesh.scale.multiplyScalar(0.985);
+        p.mesh.scale.multiplyScalar(shrink);
       }
 
       for (let i = 0; i < this.rings.length; i++) {
