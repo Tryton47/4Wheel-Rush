@@ -1324,6 +1324,31 @@ kbd {
   100% { transform: scale(1) rotate(3deg); }
 }
 
+/* Impact / Respawn / Boost Screen Vignette Flash */
+.impact-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.24s ease-out;
+}
+
+.impact-flash.hit {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 50%, transparent 52%, rgba(239, 68, 68, 0.55) 100%);
+}
+
+.impact-flash.respawn {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 50%, transparent 52%, rgba(56, 189, 248, 0.48) 100%);
+}
+
+.impact-flash.boost {
+  opacity: 0.9;
+  background: radial-gradient(circle at 50% 50%, transparent 58%, rgba(251, 191, 36, 0.36) 100%);
+}
+
 .hat-list {
   display: flex;
   flex-wrap: wrap;
