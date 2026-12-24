@@ -6,6 +6,54 @@
   const TMP_DESIRED_POS = new THREE.Vector3();
   const TMP_DESIRED_LOOK = new THREE.Vector3();
 
+  const BOT_DIFFICULTIES = {
+    easy: {
+      id: 'easy',
+      label: 'Santai',
+      speedMult: 0.82,
+      throttle: 0.86,
+      steerGain: 1.5,
+      steerSmooth: 7,
+      boostThreshold: 72,
+      jumpChance: 0.14,
+      dodgeStrength: 0.3,
+      itemCdMin: 5.5,
+      itemCdSpan: 4.0,
+      coinMult: 0.8,
+      desc: 'Bot santai & ramah pemula (0.8x bonus koin).',
+    },
+    normal: {
+      id: 'normal',
+      label: 'Normal',
+      speedMult: 0.96,
+      throttle: 0.95,
+      steerGain: 1.95,
+      steerSmooth: 10,
+      boostThreshold: 40,
+      jumpChance: 0.28,
+      dodgeStrength: 0.65,
+      itemCdMin: 3.0,
+      itemCdSpan: 3.5,
+      coinMult: 1.0,
+      desc: 'Seimbang & seru untuk balapan santai (1.0x koin).',
+    },
+    hard: {
+      id: 'hard',
+      label: 'Pro',
+      speedMult: 1.08,
+      throttle: 1.0,
+      steerGain: 2.35,
+      steerSmooth: 14,
+      boostThreshold: 22,
+      jumpChance: 0.45,
+      dodgeStrength: 1.0,
+      itemCdMin: 1.6,
+      itemCdSpan: 2.2,
+      coinMult: 1.35,
+      desc: 'Agresif, rajin boost & menghindar (1.35x koin).',
+    },
+  };
+
   const BOT_PROFILES = [
     { name: 'RakaTurbo', rig: 'sport', charModel: 'char_male', color: 0x00d2ff, skill: 0.96, lane: -3.2 },
     { name: 'BudiWheelie', rig: 'classic', charModel: 'char_male', color: 0x22c55e, skill: 0.91, lane: -1.6 },
@@ -37,6 +85,7 @@
       music: 'on',
       touchMode: 'auto',
       quality: 'high',
+      botLevel: 'normal',
       records: {},
     };
     try {
@@ -134,6 +183,7 @@
       this.el = {
         canvas: q('game-canvas'),
         speedLines: q('speed-lines'),
+        impactFlash: q('impact-flash'),
         bootOverlay: q('boot-overlay'),
         bootError: q('boot-error'),
         btnRetryBoot: q('btn-retry-boot'),
@@ -143,6 +193,8 @@
         btnFullscreenMenu: q('btn-fullscreen-menu'),
         courseList: q('course-list'),
         modeDesc: q('mode-desc'),
+        botLevelWrap: q('bot-level-wrap'),
+        botLevelDesc: q('bot-level-desc'),
         menuRigName: q('menu-rig-name'),
         statSpeed: q('stat-speed'),
         statHandling: q('stat-handling'),
@@ -221,6 +273,11 @@
         btnResultMenu: q('btn-result-menu'),
       };
       this.modeBtns = Array.from(document.querySelectorAll('.mode-btn'));
+      this.botLevelBtns = Array.from(document.querySelectorAll('.bot-lvl-btn'));
+    }
+
+    _getBotDifficulty() {
+      return BOT_DIFFICULTIES[this.save.botLevel] || BOT_DIFFICULTIES.normal;
     }
 
     _getQualityConfig() {
@@ -413,7 +470,21 @@
       this.el.selectTouchMode.value = this.save.touchMode || 'auto';
       this.el.selectQuality.value = this.save.quality || 'high';
       if (this.el.selectMusic) this.el.selectMusic.value = this.save.music || 'on';
+      this._syncBotLevelUI();
       this._updateTouchVisibility();
+    }
+
+    _syncBotLevelUI() {
+      const diff = this._getBotDifficulty();
+      if (this.botLevelBtns) {
+        this.botLevelBtns.forEach((b) => b.classList.toggle('active', b.dataset.botLevel === diff.id));
+      }
+      if (this.el.botLevelDesc) {
+        this.el.botLevelDesc.textContent = diff.desc;
+      }
+      if (this.el.botLevelWrap) {
+        this.el.botLevelWrap.classList.toggle('hidden', this.mode !== 'race');
+      }
     }
 
     _shouldShowTouch() {
@@ -448,7 +519,21 @@
             this.mode === 'race'
               ? 'Lawan 5 pembalap AI ke puncak dengan checkpoint dan item Granat Kejut.'
               : 'Mode Hardcore ala YouTube: solo tanpa checkpoint tengah, jatuh berarti merosot ke bawah!';
+          if (this.el.botLevelWrap) {
+            this.el.botLevelWrap.classList.toggle('hidden', this.mode !== 'race');
+          }
           this._renderCourseCards();
+        });
+      });
+
+      this.botLevelBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          unlockAudio();
+          const lvl = btn.dataset.botLevel;
+          if (!BOT_DIFFICULTIES[lvl]) return;
+          this.save.botLevel = lvl;
+          writeSave(this.save);
+          this._syncBotLevelUI();
         });
       });
 
@@ -1305,14 +1390,16 @@
         this.ghostPlayer = new FourWheel.ghost.GhostPlayer(this.scene, savedGhost);
       }
 
-      // Spawn AI Bots in Race mode
+      // Spawn AI Bots in Race mode scaled by selected Bot Difficulty
       if (this.mode === 'race') {
+        const diff = this._getBotDifficulty();
         const botLanes = [spawnLanes[0], spawnLanes[1], spawnLanes[3], spawnLanes[4], spawnLanes[5]];
         for (let i = 0; i < BOT_PROFILES.length; i++) {
           const prof = BOT_PROFILES[i];
           const rigDef = FourWheel.wheelchair.getRigDef(prof.rig);
           const botStats = Object.assign({}, rigDef.stats, {
-            topSpeed: rigDef.stats.topSpeed * prof.skill,
+            topSpeed: rigDef.stats.topSpeed * prof.skill * diff.speedMult,
+            accel: rigDef.stats.accel * (diff.id === 'hard' ? 1.08 : diff.id === 'easy' ? 0.88 : 1.0),
           });
           const botPos = new THREE.Vector3(courseDef.startPos.x + botLanes[i], courseDef.startPos.y, courseDef.startPos.z);
           const botPhys = new FourWheel.physics.RacerPhysics(botStats);
@@ -1331,7 +1418,7 @@
             wpIndex: 0,
             checkpointWpIndex: 0,
             laneOffset: prof.lane * 0.55,
-            itemCooldown: 2 + Math.random() * 4,
+            itemCooldown: diff.itemCdMin + Math.random() * diff.itemCdSpan,
             lastSteer: 0,
           };
           botPhys.onEvent = (ev) => {
@@ -1510,36 +1597,58 @@
     }
 
     _getBotInput(bot, courseDef, dt) {
+      const diff = this._getBotDifficulty();
       const wps = courseDef.waypoints;
-      if (!wps || wps.length === 0) return { throttle: 0.9, steer: 0, boost: false };
+      if (!wps || wps.length === 0) return { throttle: diff.throttle, steer: 0, boost: false };
 
       let idx = bot.wpIndex;
       if (idx >= wps.length) idx = wps.length - 1;
       const wp = wps[idx];
-      const targetX = wp.x + (bot.laneOffset || 0);
+      let targetX = wp.x + (bot.laneOffset || 0);
+      const targetZ = wp.z;
+
+      // Subtle hazard dodge offset scaled by bot difficulty
+      if (diff.dodgeStrength > 0 && this.world && this.world.hazards) {
+        const bx = bot.phys.pos.x;
+        const bz = bot.phys.pos.z;
+        for (let hi = 0; hi < this.world.hazards.length; hi++) {
+          const hz = this.world.hazards[hi];
+          const hx = hz.headPos ? hz.headPos.x : hz.origin.x;
+          const hzZ = hz.headPos ? hz.headPos.z : hz.origin.z;
+          const dzH = bz - hzZ;
+          if (dzH > 0.5 && dzH < 10.5 && Math.abs(bx - hx) < 3.4) {
+            if (hz.kind === 'geyser' && hz.geyserState === 'idle') continue;
+            const away = bx >= hx ? 1 : -1;
+            targetX += away * 3.8 * diff.dodgeStrength;
+            break;
+          }
+        }
+      }
+
       const dx = targetX - bot.phys.pos.x;
-      const dz = wp.z - bot.phys.pos.z;
+      const dz = targetZ - bot.phys.pos.z;
       const distSq = dx * dx + dz * dz;
 
       if (distSq < 38 && idx < wps.length - 1) {
         bot.wpIndex++;
       }
 
-      // Compute desired yaw toward waypoint (-Z is yaw=0)
+      // Smooth steering toward waypoint (-Z is yaw=0)
       const desiredYaw = Math.atan2(-dx, -dz);
-      const diff = FourWheel.physics.shortestAngleDiff(bot.phys.yaw, desiredYaw);
-      const steer = FourWheel.physics.clamp(-diff * 1.9, -1, 1);
+      const angleDiff = FourWheel.physics.shortestAngleDiff(bot.phys.yaw, desiredYaw);
+      const rawSteer = FourWheel.physics.clamp(-angleDiff * diff.steerGain, -1, 1);
+      const steer = FourWheel.physics.lerp(bot.lastSteer || 0, rawSteer, Math.min(1, dt * diff.steerSmooth));
 
-      if (wp.jump && bot.phys.grounded && distSq < 45 && Math.random() < 0.25) {
+      if (wp.jump && bot.phys.grounded && distSq < 48 && Math.random() < diff.jumpChance) {
         bot.phys.requestJump();
       }
       // Auto-hop if bot is blocked and moving slowly
       const horizSpeed = Math.hypot(bot.phys.vel.x, bot.phys.vel.z);
-      if (bot.phys.grounded && horizSpeed < 3.5 && Math.random() < 0.08) {
+      if (bot.phys.grounded && horizSpeed < 3.5 && Math.random() < (diff.id === 'hard' ? 0.14 : 0.08)) {
         bot.phys.requestJump();
       }
 
-      // Bot occasionally uses gadget if carrying shock grenade or rocket
+      // Bot uses gadget based on difficulty cooldown
       if (bot.phys.gadget) {
         bot.itemCooldown -= dt;
         if (bot.itemCooldown <= 0) {
@@ -1547,17 +1656,28 @@
             this._spawnShockProjectile(bot);
           } else if (bot.phys.gadget === 'rocket') {
             bot.phys.boostEnergy = 100;
-            bot.phys.boostPadTimer = 1.4;
+            bot.phys.boostPadTimer = diff.id === 'hard' ? 1.55 : 1.25;
           }
           bot.phys.gadget = null;
-          bot.itemCooldown = 3 + Math.random() * 4;
+          bot.itemCooldown = diff.itemCdMin + Math.random() * diff.itemCdSpan;
         }
       }
 
+      // Gentle rubber-banding for lively packs
+      let throttle = diff.throttle;
+      if (this.playerRacer && diff.id !== 'hard') {
+        const pZ = this.playerRacer.phys.pos.z;
+        if (bot.phys.pos.z < pZ - 32 && diff.id === 'easy') {
+          throttle *= 0.84;
+        }
+      }
+      const wantsBoost = !!(wp.boost && bot.phys.boostEnergy > diff.boostThreshold) ||
+        (diff.id === 'hard' && this.playerRacer && bot.phys.pos.z > this.playerRacer.phys.pos.z + 18 && bot.phys.boostEnergy > 55);
+
       return {
-        throttle: 0.96,
+        throttle,
         steer,
-        boost: !!(wp.boost && bot.phys.boostEnergy > 35),
+        boost: wantsBoost,
       };
     }
 
