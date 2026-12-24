@@ -21,6 +21,7 @@
   <div id="app">
     <canvas id="game-canvas" aria-label="Arena 3D 4Wheel Rush"></canvas>
     <div id="speed-lines" class="speed-lines hidden" aria-hidden="true"></div>
+    <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
 
     <!-- Boot / Loading / Error Screen -->
     <div id="boot-overlay" class="overlay active" role="status" aria-live="polite">
@@ -90,6 +91,16 @@
                 <div><span>Kendali</span><div class="bar"><i id="stat-handling"></i></div></div>
                 <div><span>Lompat &amp; Boost</span><div class="bar"><i id="stat-boost"></i></div></div>
               </div>
+            </div>
+
+            <div id="bot-level-wrap" class="bot-level-wrap">
+              <span class="preview-label">Level Bot AI</span>
+              <div class="bot-level-switch" role="group" aria-label="Tingkat Kesulitan Bot">
+                <button class="bot-lvl-btn" data-bot-level="easy" type="button">Santai</button>
+                <button class="bot-lvl-btn active" data-bot-level="normal" type="button">Normal</button>
+                <button class="bot-lvl-btn" data-bot-level="hard" type="button">Pro</button>
+              </div>
+              <span id="bot-level-desc" class="bot-level-desc">Seimbang &amp; seru untuk balapan santai.</span>
             </div>
 
             <button id="btn-play" class="btn btn-primary btn-xl" type="button">
