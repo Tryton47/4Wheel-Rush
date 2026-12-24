@@ -137,6 +137,7 @@
       this.lastCountdownStep = -1;
       this.sessionCoins = 0;
       this.cameraShake = 0;
+      this.hitstopTimer = 0;
       this.camOrbitYaw = 0;
       this.camOrbitPitch = 0;
       this.toastTimer = 0;
@@ -1532,6 +1533,18 @@
       return bestIdx;
     }
 
+    _flashScreen(kind) {
+      if (!this.el.impactFlash) return;
+      const el = this.el.impactFlash;
+      el.classList.remove('hit', 'respawn', 'boost');
+      void el.offsetWidth;
+      el.classList.add(kind);
+      if (this._flashClearTimer) clearTimeout(this._flashClearTimer);
+      this._flashClearTimer = setTimeout(() => {
+        el.classList.remove('hit', 'respawn', 'boost');
+      }, 260);
+    }
+
     _showToast(msg) {
       this.el.hudToast.textContent = msg;
       this.el.hudToast.classList.remove('hidden');
@@ -2192,8 +2205,11 @@
       const camYaw = pp.yaw + this.camOrbitYaw;
       const backX = Math.sin(camYaw);
       const backZ = Math.cos(camYaw);
-      const dist = 9.8;
-      const height = 4.7 + this.camOrbitPitch * 5.0;
+      const horizSpd = Math.hypot(pp.vel.x, pp.vel.z);
+      const speedPull = FourWheel.physics.clamp(horizSpd / 28, 0, 1);
+      const dist = 9.4 + speedPull * 1.15;
+      const height = 4.55 + this.camOrbitPitch * 5.0 - speedPull * 0.25;
+      const lookAhead = 4.5 + speedPull * 2.4;
 
       const desiredPos = TMP_DESIRED_POS.set(
         pp.pos.x + backX * dist,
@@ -2201,20 +2217,20 @@
         pp.pos.z + backZ * dist
       );
       const desiredLook = TMP_DESIRED_LOOK.set(
-        pp.pos.x - backX * 4.5,
+        pp.pos.x - backX * lookAhead + pp.vel.x * 0.08,
         pp.pos.y + 1.45,
-        pp.pos.z - backZ * 4.5
+        pp.pos.z - backZ * lookAhead + pp.vel.z * 0.08
       );
 
-      const smooth = Math.min(1, dt * 8.5);
+      const smooth = Math.min(1, dt * 9.5);
       this.camPos.lerp(desiredPos, smooth);
-      this.camLook.lerp(desiredLook, Math.min(1, dt * 11));
+      this.camLook.lerp(desiredLook, Math.min(1, dt * 12));
 
       this.camera.position.copy(this.camPos);
       if (this.cameraShake > 0) {
-        this.cameraShake = Math.max(0, this.cameraShake - dt * 1.8);
-        this.camera.position.x += (Math.random() - 0.5) * this.cameraShake * 0.9;
-        this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.9;
+        this.cameraShake = Math.max(0, this.cameraShake - dt * 2.1);
+        this.camera.position.x += (Math.random() - 0.5) * this.cameraShake * 0.85;
+        this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.85;
       }
       this.camera.lookAt(this.camLook);
 
@@ -2259,19 +2275,28 @@
           }
         }
 
-        const FIXED_DT = 1 / 60;
-        this.accumulator += frameDt;
-        let steps = 0;
-        while (this.accumulator >= FIXED_DT && steps < 4) {
-          this._stepSimulation(FIXED_DT);
-          this.accumulator -= FIXED_DT;
-          steps++;
+        if (this.hitstopTimer > 0) {
+          this.hitstopTimer = Math.max(0, this.hitstopTimer - frameDt);
+        } else {
+          const FIXED_DT = 1 / 60;
+          this.accumulator += frameDt;
+          let steps = 0;
+          while (this.accumulator >= FIXED_DT && steps < 4) {
+            this._stepSimulation(FIXED_DT);
+            this.accumulator -= FIXED_DT;
+            steps++;
+          }
         }
 
-        // Sync visual meshes
+        // Sync visual meshes (with subtle invulnerability blink after respawn)
         for (let i = 0; i < this.racers.length; i++) {
           const r = this.racers[i];
           r.mesh.sync(r.phys, frameDt, r.lastSteer, this.simTime);
+          if (r.phys.invulnTimer > 0) {
+            r.mesh.root.visible = Math.floor(this.simTime * 16) % 2 === 0;
+          } else {
+            r.mesh.root.visible = r.phys.respawnTimer <= 0;
+          }
         }
 
         this._updateCamera(frameDt);
