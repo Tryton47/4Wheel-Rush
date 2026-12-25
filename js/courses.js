@@ -111,7 +111,7 @@
       id: 'skyward',
       name: 'Skyward Plaza',
       difficulty: 'Pemula',
-      subtitle: 'Arena Pantai & Balon Udara ala 4Wheel Challenge.',
+      subtitle: 'Arena pantai cerah dengan balon udara & rintangan seru.',
       skyTop: 0x38bdf8,
       skyMid: 0xf9a8d4,
       skyBottom: 0xfde68a,
@@ -503,10 +503,10 @@
     ];
 
     const coins = [
-      { x: 0, y: 1.4, z: -16 }, { x: 0, y: 5.2, z: -48 }, { x: 0, y: 5.2, z: -65 },
+      { x: 0, y: 2.35, z: -16 }, { x: 0, y: 5.2, z: -48 }, { x: 0, y: 5.2, z: -65 },
       { x: 0, y: 8.0, z: -106 }, { x: 0, y: 10.6, z: -136 },
       { x: 0, y: 15.6, z: -203 }, { x: -4.2, y: 16.2, z: -219 }, { x: 4.2, y: 16.6, z: -228 },
-      { x: 0, y: 22.8, z: -273 }, { x: 0, y: 27.5, z: -292 },
+      { x: 0, y: 23.6, z: -273 }, { x: 0, y: 27.5, z: -292 },
     ];
 
     const itemCrates = [
@@ -541,10 +541,10 @@
       difficulty: 'Ekstrem',
       subtitle: 'Batu basalt retak runtuh, kolam lava, geyser & bola magma kawah.',
       theme: 'caldera',
-      skyTop: 0x1c0a09,
-      skyMid: 0x7c2d12,
-      skyBottom: 0xd97706,
-      fogColor: 0x451a03,
+      skyTop: 0x24100d,
+      skyMid: 0x5c2312,
+      skyBottom: 0x9c3e18,
+      fogColor: 0x35160c,
       ocean: false,
       startPos: { x: 0, y: 0.6, z: 5 },
       startYaw: 0,
@@ -857,11 +857,341 @@
     return tex;
   }
 
+  function createWorldUVSlabGeometry(w, h, d, bevel, tileSize) {
+    const geo = createRoundedBoxGeometry(
+      w,
+      h,
+      d,
+      Math.min(0.28, w * 0.08, d * 0.08),
+      bevel !== undefined ? bevel : 0.09
+    );
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    const tile = tileSize || 6.5;
+    if (pos && norm && uv) {
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const nx = Math.abs(norm.getX(i));
+        const ny = Math.abs(norm.getY(i));
+        const nz = Math.abs(norm.getZ(i));
+        if (ny >= nx && ny >= nz) {
+          uv.setXY(i, px / tile, pz / tile);
+        } else if (nx >= nz) {
+          uv.setXY(i, pz / tile, py / tile);
+        } else {
+          uv.setXY(i, px / tile, py / tile);
+        }
+      }
+      uv.needsUpdate = true;
+    }
+    return geo;
+  }
+
+  function createDisplacedRockGeometry(radius, detail, seed, sx, sy, sz) {
+    const geo = new THREE.IcosahedronGeometry(radius, detail !== undefined ? detail : 1);
+    const pos = geo.attributes.position;
+    const s = seed || 1.7;
+    const fx = sx || 1;
+    const fy = sy || 1;
+    const fz = sz || 1;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const n =
+        Math.sin(vx * 1.45 + s * 2.1) *
+        Math.cos(vy * 1.75 - s * 1.3) *
+        Math.sin(vz * 1.35 + s * 0.7);
+      const n2 = Math.cos((vx + vz) * 2.6 + s * 3.1) * 0.14;
+      const disp = 1.0 + n * 0.24 + n2;
+      pos.setXYZ(i, vx * disp * fx, vy * disp * fy, vz * disp * fz);
+    }
+    geo.computeVertexNormals();
+    // Triplanar-style UVs so rock PBR texture never smears
+    const uv = geo.attributes.uv;
+    const norm = geo.attributes.normal;
+    if (uv && norm) {
+      const tile = Math.max(2.0, radius * 1.4);
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const nx = Math.abs(norm.getX(i));
+        const ny = Math.abs(norm.getY(i));
+        const nz = Math.abs(norm.getZ(i));
+        if (ny >= nx && ny >= nz) uv.setXY(i, px / tile, pz / tile);
+        else if (nx >= nz) uv.setXY(i, pz / tile, py / tile);
+        else uv.setXY(i, px / tile, py / tile);
+      }
+      uv.needsUpdate = true;
+    }
+    return geo;
+  }
+
+  function createTaperedPierGeometry(topRadius, bottomRadius, height, seed) {
+    const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, height, 8, 5, false);
+    const pos = geo.attributes.position;
+    const s = seed || 0.5;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const r = Math.hypot(x, z);
+      if (r < 0.05) continue;
+      const t = (y + height * 0.5) / Math.max(0.1, height); // 0 bottom .. 1 top
+      const bulge = 1.0 + Math.sin(t * 9.0 + s * 4.0) * 0.12 + Math.cos(Math.atan2(z, x) * 3.0 + t * 5.0 + s) * 0.16;
+      const flareBottom = t < 0.18 ? 1.0 + (0.18 - t) * 1.85 : 1.0;
+      pos.setX(i, x * bulge * flareBottom);
+      pos.setZ(i, z * bulge * flareBottom);
+    }
+    geo.computeVertexNormals();
+    const uv = geo.attributes.uv;
+    if (uv) {
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, uv.getX(i) * Math.max(1.5, topRadius * 0.5), uv.getY(i) * Math.max(1.5, height * 0.16));
+      }
+      uv.needsUpdate = true;
+    }
+    return geo;
+  }
+
+  function createLavaShaderMaterial(sharedUniforms, opts) {
+    const cfg = opts || {};
+    const fogHex = cfg.fogColor !== undefined ? cfg.fogColor : 0x2c120a;
+    const fogLin = new THREE.Color(fogHex).convertSRGBToLinear();
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uScale: { value: cfg.scale || 0.075 },
+        uWaveAmp: { value: cfg.waveAmp || 0.0 },
+        uFlowSpeed: { value: cfg.flowSpeed || 0.055 },
+        uHeatBoost: { value: cfg.heatBoost || 1.0 },
+        uVertical: { value: cfg.vertical ? 1.0 : 0.0 },
+        uFogColor: { value: fogLin },
+        uFogDensity: { value: cfg.fogDensity !== undefined ? cfg.fogDensity : 0.0029 },
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uWaveAmp;
+        varying vec3 vWorldPos;
+        varying float vFogDepth;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          if (uWaveAmp > 0.001) {
+            wp.y += sin(wp.x * 0.065 + uTime * 0.75) * cos(wp.z * 0.055 + uTime * 0.62) * uWaveAmp;
+          }
+          vWorldPos = wp.xyz;
+          vec4 mvPos = viewMatrix * wp;
+          vFogDepth = -mvPos.z;
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uScale;
+        uniform float uFlowSpeed;
+        uniform float uHeatBoost;
+        uniform float uVertical;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec3 vWorldPos;
+        varying float vFogDepth;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.345);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash21(i);
+          float b = hash21(i + vec2(1.0, 0.0));
+          float c = hash21(i + vec2(0.0, 1.0));
+          float d = hash21(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+          for (int i = 0; i < 3; i++) {
+            v += a * vnoise(p);
+            p = rot * p * 2.03 + vec2(11.3, 7.7);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec2 p = (uVertical > 0.5 ? vec2(vWorldPos.z * 0.9, vWorldPos.y * 0.65) : vWorldPos.xz) * uScale;
+          float t = uTime * uFlowSpeed;
+          vec2 flow = vec2(t * 0.42, t * 1.15);
+
+          float warpX = fbm(p * 0.85 + flow * 0.65);
+          float warpY = fbm(p * 0.85 - flow * 0.45 + vec2(4.2, 2.7));
+          vec2 wp = p + vec2(warpX - 0.5, warpY - 0.5) * 1.45;
+
+          float r1 = abs(vnoise(wp * 1.7 + flow * 0.4) - 0.5) * 2.0;
+          float r2 = abs(vnoise(wp * 3.5 - flow * 0.55 + vec2(3.1, 8.4)) - 0.5) * 2.0;
+          float cracks = min(r1, r2 * 1.15 + 0.06);
+
+          float crustDetail = fbm(wp * 4.2 + flow * 0.15);
+          // Fade high-frequency veins softly with distance to avoid horizon shimmer/aliasing
+          float distFade = 1.0 - smoothstep(65.0, 220.0, vFogDepth);
+          float crackWidth = mix(0.62, 0.30, distFade);
+          float heat = 1.0 - smoothstep(0.02, crackWidth, cracks);
+          float wideGlow = 1.0 - smoothstep(0.0, 0.68, cracks);
+          float pulse = 0.86 + 0.14 * sin(uTime * 1.5 + warpX * 6.5 + warpY * 3.8);
+
+          // Rich cooled basalt crust plates with restrained molten fissures
+          vec3 crust = mix(vec3(0.020, 0.015, 0.014), vec3(0.068, 0.040, 0.032), crustDetail);
+          vec3 rimRed = vec3(0.55, 0.065, 0.010);
+          vec3 magmaOrg = vec3(1.18, 0.30, 0.022);
+          vec3 hotCore = vec3(1.88, 1.08, 0.22);
+
+          float glowMask = mix(0.32, 1.0, distFade);
+          vec3 col = mix(crust, rimRed, wideGlow * 0.72 * pulse);
+          col = mix(col, magmaOrg, smoothstep(0.22, 0.72, heat) * pulse * uHeatBoost * glowMask);
+          col = mix(col, hotCore, smoothstep(0.70, 0.97, heat) * pulse * uHeatBoost * glowMask);
+
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+  }
+
+  function createMagmaRockShaderMaterial(sharedUniforms) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+      },
+      vertexShader: `
+        varying vec3 vLocalPos;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vLocalPos;
+        varying vec3 vNormalW;
+        varying vec3 vViewDir;
+        float hash31(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.yzx + 33.33);
+          return fract((p.x + p.y) * p.z);
+        }
+        float noise3(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash31(i), hash31(i + vec3(1,0,0)), f.x),
+                mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
+                mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y), f.z);
+        }
+        void main() {
+          float n = noise3(vLocalPos * 2.1 + uTime * 0.35);
+          float crack = 1.0 - smoothstep(0.03, 0.25, abs(n - 0.5) * 2.0);
+          float rim = pow(1.0 - max(0.0, dot(normalize(vNormalW), normalize(vViewDir))), 2.2);
+          float pulse = 0.85 + 0.2 * sin(uTime * 6.0 + vLocalPos.y * 2.5);
+          vec3 rock = vec3(0.075, 0.045, 0.035);
+          vec3 lava = mix(vec3(1.25, 0.24, 0.02), vec3(2.5, 1.55, 0.35), crack);
+          vec3 col = mix(rock, lava, clamp(crack * 1.15 * pulse, 0.0, 1.0)) + vec3(1.1, 0.28, 0.04) * rim * 0.65;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+  }
+
+  function createFirePlumeShaderMaterial(sharedUniforms, isCore) {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: isCore ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uIsCore: { value: isCore ? 1.0 : 0.0 },
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uIsCore;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          float h = uv.y;
+          float wobble = sin(uTime * 11.0 + h * 7.5 + position.x * 1.8) * (0.14 + h * 0.28);
+          float wobbleZ = cos(uTime * 9.5 + h * 6.2 + position.z * 1.6) * (0.14 + h * 0.28);
+          p.x += wobble * (1.0 - uIsCore * 0.35);
+          p.z += wobbleZ * (1.0 - uIsCore * 0.35);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uIsCore;
+        varying vec2 vUv;
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        void main() {
+          float h = vUv.y;
+          float n1 = vnoise(vec2(vUv.x * 6.0, h * 3.8 - uTime * 5.2));
+          float n2 = vnoise(vec2(vUv.x * 12.0 + 3.1, h * 7.0 - uTime * 8.1));
+          float flame = n1 * 0.65 + n2 * 0.35;
+
+          float bottomFade = smoothstep(0.0, 0.14, h);
+          float topFade = 1.0 - smoothstep(0.55, 1.0, h);
+          float alpha = bottomFade * topFade * smoothstep(0.18 + h * 0.28, 0.72, flame + (1.0 - h) * 0.35);
+
+          if (uIsCore > 0.5) {
+            vec3 coreCol = mix(vec3(2.2, 1.25, 0.22), vec3(1.15, 0.24, 0.02), h);
+            gl_FragColor = vec4(coreCol, alpha * 0.92);
+          } else {
+            vec3 fireCol = mix(vec3(1.45, 0.38, 0.03), vec3(0.11, 0.08, 0.075), smoothstep(0.28, 0.85, h));
+            gl_FragColor = vec4(fireCol, alpha * 0.82);
+          }
+        }
+      `,
+    });
+  }
+
   class CourseWorld {
-    constructor(scene, enableShadow, maxAmbientParticles) {
+    constructor(scene, enableShadow, maxAmbientParticles, qualityMode) {
       this.scene = scene;
       this.enableShadow = enableShadow;
       this.maxAmbientParticles = maxAmbientParticles || 80;
+      this.qualityMode = qualityMode || 'high';
       this.group = new THREE.Group();
       scene.add(this.group);
 
@@ -876,18 +1206,101 @@
       this.decorDrones = [];
       this.ashInstanced = null;
       this.ashData = [];
+      this.smokeInstanced = null;
+      this.smokeData = [];
+      this.fxInstanced = null;
+      this.fxParticles = [];
+      this.fxCursor = 0;
+      this.collapseStates = [];
       this.finishTrophy = null;
+      this.lavaUniforms = { uTime: { value: 0 } };
+      this._calderaPBR = null;
+      this._calderaPBRMaterials = [];
       this.oceanTex = createOceanTexture();
       this.oceanNormalTex = createOceanNormalTexture();
       this.lavaTex = createLavaTexture();
       this.tileTex = createToyTileTexture();
       this.pavingTex = createPavingTexture();
       this.sunGlowTex = createGlowSpriteTexture('rgba(255, 251, 235, 0.95)', 'rgba(253, 224, 71, 0.35)');
+      this.emberGlowTex = createGlowSpriteTexture('rgba(255, 232, 163, 0.95)', 'rgba(234, 88, 12, 0.42)');
       this.cyanGlowTex = createGlowSpriteTexture('rgba(224, 242, 254, 0.9)', 'rgba(56, 189, 248, 0.35)');
       this.boostTex = createStripeTexture('#0284c7', '#67e8f9');
       this.conveyorTex = createStripeTexture('#1e293b', '#f97316');
       this.finishTex = createCheckerTexture();
       this.def = null;
+    }
+
+    _getCalderaPBR() {
+      if (this._calderaPBR) return this._calderaPBR;
+      const canFetchHttp =
+        global.location && global.location.protocol && global.location.protocol.startsWith('http');
+      if (!canFetchHttp || !THREE.TextureLoader) return null;
+
+      const loader = new THREE.TextureLoader();
+      const loadTex = (url, isColor) => {
+        const tex = loader.load(url);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = this.qualityMode === 'low' ? 1 : 4;
+        if (isColor) tex.encoding = THREE.sRGBEncoding;
+        tex.userData = tex.userData || {};
+        tex.userData.sharedAsset = true;
+        return tex;
+      };
+
+      this._calderaPBR = {
+        rock: {
+          map: loadTex('assets/textures/lava_caldera/dark_rock_diff_1k.jpg', true),
+          normalMap: loadTex('assets/textures/lava_caldera/dark_rock_nor_gl_1k.jpg', false),
+          roughnessMap: loadTex('assets/textures/lava_caldera/dark_rock_rough_1k.jpg', false),
+        },
+        cracked: {
+          map: loadTex('assets/textures/lava_caldera/rock_boulder_cracked_diff_1k.jpg', true),
+          normalMap: loadTex('assets/textures/lava_caldera/rock_boulder_cracked_nor_gl_1k.jpg', false),
+          roughnessMap: loadTex('assets/textures/lava_caldera/rock_boulder_cracked_rough_1k.jpg', false),
+        },
+      };
+      return this._calderaPBR;
+    }
+
+    setQualityMode(mode) {
+      this.qualityMode = mode || 'high';
+      const useNormal = this.qualityMode !== 'low';
+      for (let i = 0; i < this._calderaPBRMaterials.length; i++) {
+        const entry = this._calderaPBRMaterials[i];
+        if (!entry || !entry.mat) continue;
+        entry.mat.normalMap = useNormal ? entry.normalMap : null;
+        entry.mat.needsUpdate = true;
+      }
+    }
+
+    _registerCalderaPBRMaterial(mat, set) {
+      const useNormal = this.qualityMode !== 'low';
+      mat.map = set.map;
+      mat.roughnessMap = set.roughnessMap;
+      mat.normalMap = useNormal ? set.normalMap : null;
+      this._calderaPBRMaterials.push({ mat, normalMap: set.normalMap });
+      return mat;
+    }
+
+    _spawnFxParticle(x, y, z, vx, vy, vz, life, scale, colorHex) {
+      if (!this.fxInstanced || this.fxParticles.length === 0) return;
+      const p = this.fxParticles[this.fxCursor % this.fxParticles.length];
+      this.fxCursor++;
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.vx = vx;
+      p.vy = vy;
+      p.vz = vz;
+      p.age = 0;
+      p.life = life;
+      p.scale = scale;
+      if (!this._tmpColor) this._tmpColor = new THREE.Color();
+      this._tmpColor.setHex(colorHex);
+      this.fxInstanced.setColorAt(p.index, this._tmpColor);
+      if (this.fxInstanced.instanceColor) this.fxInstanced.instanceColor.needsUpdate = true;
     }
 
     clear() {
@@ -898,6 +1311,7 @@
         this.tileTex,
         this.pavingTex,
         this.sunGlowTex,
+        this.emberGlowTex,
         this.cyanGlowTex,
         this.boostTex,
         this.conveyorTex,
@@ -918,6 +1332,12 @@
             if (m.map && !sharedTextures.has(m.map) && !(m.map.userData && m.map.userData.sharedAsset)) {
               m.map.dispose();
             }
+            if (m.normalMap && !sharedTextures.has(m.normalMap) && !(m.normalMap.userData && m.normalMap.userData.sharedAsset)) {
+              m.normalMap.dispose();
+            }
+            if (m.roughnessMap && !sharedTextures.has(m.roughnessMap) && !(m.roughnessMap.userData && m.roughnessMap.userData.sharedAsset)) {
+              m.roughnessMap.dispose();
+            }
             m.dispose();
           });
         }
@@ -936,6 +1356,12 @@
       this.decorDrones = [];
       this.ashInstanced = null;
       this.ashData = [];
+      this.smokeInstanced = null;
+      this.smokeData = [];
+      this.fxInstanced = null;
+      this.fxParticles = [];
+      this.collapseStates = [];
+      this._calderaPBRMaterials = [];
       this.finishTrophy = null;
     }
 
@@ -943,11 +1369,13 @@
       this.clear();
       this.def = courseDef;
 
-      // Sky Dome & Fog (thin volcanic fog for caldera, crisp light fog otherwise)
+      // Sky Dome & Fog (deep volcanic haze for caldera, crisp light fog otherwise)
+      const isCaldera = courseDef.theme === 'caldera';
+      const calderaPBR = isCaldera ? this._getCalderaPBR() : null;
       this.scene.background = new THREE.Color(courseDef.skyBottom);
-      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, courseDef.theme === 'caldera' ? 0.0022 : 0.0014);
+      this.scene.fog = new THREE.FogExp2(courseDef.fogColor, isCaldera ? 0.0029 : 0.0014);
 
-      const skyGeo = new THREE.SphereGeometry(330, 24, 16);
+      const skyGeo = new THREE.SphereGeometry(360, 24, 16);
       const skyMat = new THREE.MeshBasicMaterial({
         map: createSkyGradientTexture(courseDef.skyTop, courseDef.skyMid, courseDef.skyBottom),
         side: THREE.BackSide,
@@ -958,91 +1386,140 @@
       skyDome.position.set(0, 18, -145);
       this.group.add(skyDome);
 
-      if (courseDef.theme === 'caldera') {
-        // Volcanic Caldera Floor (obsidian + deep magma glow, zero water)
-        const calderaFloor = new THREE.Mesh(
-          new THREE.PlaneGeometry(720, 720),
-          new THREE.MeshStandardMaterial({
-            map: this.lavaTex,
-            color: 0x7c2d12,
-            emissive: 0x9a3412,
-            emissiveIntensity: 0.45,
-            roughness: 0.75,
-          })
-        );
+      if (isCaldera) {
+        this.lavaUniforms.uTime.value = 0;
+
+        // Shared animated GLSL caldera lava lake far below track (zero water look!)
+        const lavaFloorMat = createLavaShaderMaterial(this.lavaUniforms, {
+          scale: 0.042,
+          waveAmp: 0.35,
+          flowSpeed: 0.048,
+          heatBoost: 1.05,
+          fogColor: courseDef.fogColor,
+          fogDensity: 0.0029,
+        });
+        const calderaFloor = new THREE.Mesh(new THREE.PlaneGeometry(780, 780, 48, 48), lavaFloorMat);
         calderaFloor.rotation.x = -Math.PI / 2;
-        calderaFloor.position.set(0, -11.5, -145);
+        calderaFloor.position.set(0, -13.5, -145);
         this.group.add(calderaFloor);
 
-        // CC0 Basalt spires & glowing amber crystals surrounding Lava Caldera
-        const modelsLib = FourWheel.models;
-        if (modelsLib && modelsLib.has('rock_tall')) {
-          for (let i = 0; i < 24; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            const rock = modelsLib.clone(i % 2 === 0 ? 'rock_tall' : 'rock_large', {
-              targetHeight: 9 + (i % 4) * 3.5,
-              rotY: i * 1.15,
-              castShadow: this.enableShadow,
-              receiveShadow: this.enableShadow,
-              materialMap: {
-                dirt: { color: 0x292524, roughness: 0.9 },
-                grass: { color: 0x44403c, roughness: 0.85 },
-                _defaultMat: { color: 0x1c1917, roughness: 0.92 },
-              },
-            });
-            rock.position.set(side * (23 + (i % 4) * 9), -11.5, 10 - i * 13.5);
-            this.group.add(rock);
-          }
-        } else {
-          const spireCount = 44;
-          const spireGeo = new THREE.CylinderGeometry(1.4, 3.8, 18, 7);
-          const spireMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.85, metalness: 0.1 });
-          const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
-          const dummy = new THREE.Object3D();
-          for (let i = 0; i < spireCount; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            dummy.position.set(
-              side * (24 + (i % 4) * 11),
-              -6 + (i % 3) * 4,
-              10 - i * 8
-            );
-            dummy.scale.set(0.8 + (i % 3) * 0.4, 0.7 + (i % 5) * 0.35, 0.8 + (i % 3) * 0.4);
-            dummy.rotation.y = i * 0.7;
-            dummy.updateMatrix();
-            spireInst.setMatrixAt(i, dummy.matrix);
-          }
-          spireInst.instanceMatrix.needsUpdate = true;
-          this.group.add(spireInst);
-        }
+        // Shared dark PBR basalt rock material for crater walls & boulders
+        const cliffMat = new THREE.MeshStandardMaterial({
+          color: 0x6b6058,
+          roughness: 0.94,
+          metalness: 0.06,
+          envMapIntensity: 0.55,
+        });
+        if (calderaPBR) this._registerCalderaPBRMaterial(cliffMat, calderaPBR.rock);
 
-        if (modelsLib && modelsLib.has('jewel')) {
-          for (let i = 0; i < 16; i++) {
-            const side = i % 2 === 0 ? -1 : 1;
-            const jewel = modelsLib.clone('jewel', {
-              targetHeight: 3.4 + (i % 3) * 1.1,
-              rotY: i * 0.8,
-              tint: 0xf97316,
-              emissive: 0xea580c,
-              emissiveIntensity: 0.65,
-              castShadow: this.enableShadow,
-            });
-            jewel.position.set(side * (20 + (i % 3) * 7), -6.5 + (i % 3) * 2.5, -10 - i * 18.5);
-            this.group.add(jewel);
-          }
-        }
+        const farRidgeMat = new THREE.MeshStandardMaterial({
+          color: 0x261a16,
+          roughness: 0.96,
+          metalness: 0.02,
+          envMapIntensity: 0.28,
+        });
 
-        // InstancedMesh: Rising volcanic ash & glowing ember particles (capped by graphics quality)
         const dummy = new THREE.Object3D();
-        const ashCount = Math.max(20, this.maxAmbientParticles || 64);
-        const ashGeo = new THREE.SphereGeometry(0.18, 6, 5);
-        const ashMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+
+        // === LAYER 1: Foreground volcanic boulders flanking lower track ===
+        const fgRockGeo = createDisplacedRockGeometry(1.0, 1, 2.3, 1.25, 0.95, 1.15);
+        const fgCount = 32;
+        const fgInst = new THREE.InstancedMesh(fgRockGeo, cliffMat, fgCount);
+        fgInst.castShadow = this.enableShadow;
+        fgInst.receiveShadow = this.enableShadow;
+        for (let i = 0; i < fgCount; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const z = 14 - i * 10.6;
+          const sx = 3.2 + (i % 4) * 1.4;
+          const sy = 2.6 + (i % 5) * 1.8;
+          const sz = 3.0 + (i % 3) * 1.6;
+          dummy.position.set(side * (20 + (i % 4) * 4.5), -11.8 + sy * 0.45, z);
+          dummy.rotation.set((i % 3) * 0.22, i * 1.17, (i % 2) * 0.14);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          fgInst.setMatrixAt(i, dummy.matrix);
+        }
+        fgInst.instanceMatrix.needsUpdate = true;
+        this.group.add(fgInst);
+
+        // === LAYER 2: Midground tiered crater cliff walls encircling the track ===
+        const midWallGeo = createDisplacedRockGeometry(1.0, 1, 5.1, 1.2, 1.55, 1.25);
+        const midCount = 46;
+        const midInst = new THREE.InstancedMesh(midWallGeo, cliffMat, midCount);
+        midInst.receiveShadow = this.enableShadow;
+        for (let i = 0; i < midCount; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const tier = i % 3;
+          const z = 42 - i * 8.6;
+          const dist = 42 + tier * 17 + (i % 4) * 4;
+          const sx = 12 + tier * 5 + (i % 3) * 3;
+          const sy = 15 + tier * 10 + (i % 5) * 6;
+          const sz = 11 + (i % 4) * 4;
+          dummy.position.set(side * dist, -12.5 + sy * 0.55, z);
+          dummy.rotation.set(0.08 * (i % 3), i * 0.85, side * -0.06);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          midInst.setMatrixAt(i, dummy.matrix);
+        }
+        midInst.instanceMatrix.needsUpdate = true;
+        this.group.add(midInst);
+
+        // Glowing magma fissure veins down select midground crater cliffs
+        const veinMat = createLavaShaderMaterial(this.lavaUniforms, {
+          scale: 0.11,
+          flowSpeed: 0.14,
+          heatBoost: 1.15,
+          vertical: true,
+          fogColor: courseDef.fogColor,
+          fogDensity: 0.0029,
+        });
+        const veinSpots = [
+          [-38, 2, -62, 0.35], [40, 5, -96, -0.32],
+          [-43, 6, -158, 0.28], [41, 9, -225, -0.25],
+          [-36, 12, -285, 0.38], [38, 12, -295, -0.36],
+        ];
+        veinSpots.forEach((vs) => {
+          const vein = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 32), veinMat);
+          vein.position.set(vs[0], vs[1], vs[2]);
+          vein.rotation.y = vs[3] > 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
+          vein.rotation.x = 0.08;
+          this.group.add(vein);
+        });
+
+        // === LAYER 3: Distant caldera rim mountain silhouettes fading into volcanic haze ===
+        const rimGeo = createDisplacedRockGeometry(1.0, 1, 9.7, 1.5, 1.25, 1.1);
+        const rimCount = 26;
+        const rimInst = new THREE.InstancedMesh(rimGeo, farRidgeMat, rimCount);
+        for (let i = 0; i < rimCount; i++) {
+          const ang = (i / rimCount) * Math.PI * 2;
+          const radius = 195 + (i % 4) * 26;
+          const sx = 34 + (i % 3) * 14;
+          const sy = 44 + (i % 5) * 20;
+          const sz = 28 + (i % 3) * 10;
+          dummy.position.set(
+            Math.cos(ang) * radius,
+            -8 + sy * 0.48,
+            -148 + Math.sin(ang) * radius
+          );
+          dummy.rotation.set(0.05 * (i % 3), -ang + Math.PI * 0.5, 0);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          rimInst.setMatrixAt(i, dummy.matrix);
+        }
+        rimInst.instanceMatrix.needsUpdate = true;
+        this.group.add(rimInst);
+
+        // Foreground rising glowing embers (InstancedMesh capped by quality)
+        const ashCount = Math.max(24, Math.min(96, this.maxAmbientParticles || 64));
+        const ashGeo = new THREE.OctahedronGeometry(0.11, 0);
+        const ashMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
         const ashInst = new THREE.InstancedMesh(ashGeo, ashMat, ashCount);
         for (let i = 0; i < ashCount; i++) {
-          const x = (Math.random() - 0.5) * 56;
-          const y = -6 + Math.random() * 40;
-          const z = 10 - Math.random() * 320;
-          const speed = 1.5 + Math.random() * 2.5;
-          this.ashData.push({ x, y, z, speed, phase: Math.random() * 6.28, scale: 0.6 + Math.random() * 0.9 });
+          const x = (Math.random() - 0.5) * 60;
+          const y = -8 + Math.random() * 44;
+          const z = 12 - Math.random() * 320;
+          const speed = 1.6 + Math.random() * 2.8;
+          this.ashData.push({ x, y, z, speed, phase: Math.random() * 6.28, scale: 0.65 + Math.random() * 0.95 });
           dummy.position.set(x, y, z);
           dummy.scale.setScalar(this.ashData[i].scale);
           dummy.updateMatrix();
@@ -1051,6 +1528,54 @@
         ashInst.instanceMatrix.needsUpdate = true;
         this.ashInstanced = ashInst;
         this.group.add(ashInst);
+
+        // Foreground drifting dark volcanic smoke wisps
+        const smokeCount = this.qualityMode === 'low' ? 10 : 22;
+        const smokeGeo = new THREE.PlaneGeometry(10, 10);
+        const smokeTex = createGlowSpriteTexture('rgba(28, 20, 18, 0.34)', 'rgba(42, 24, 18, 0.0)');
+        const smokeMat = new THREE.MeshBasicMaterial({
+          map: smokeTex,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const smokeInst = new THREE.InstancedMesh(smokeGeo, smokeMat, smokeCount);
+        for (let i = 0; i < smokeCount; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const x = side * (16 + Math.random() * 22);
+          const y = -6 + Math.random() * 26;
+          const z = -12 - i * 13.5;
+          this.smokeData.push({ x, y, z, speed: 0.9 + Math.random() * 1.1, phase: Math.random() * 6.28, scale: 1.4 + Math.random() * 1.5 });
+          dummy.position.set(x, y, z);
+          dummy.rotation.set(0, Math.random() * 0.6 - 0.3, Math.random() * 6.28);
+          dummy.scale.setScalar(this.smokeData[i].scale);
+          dummy.updateMatrix();
+          smokeInst.setMatrixAt(i, dummy.matrix);
+        }
+        smokeInst.instanceMatrix.needsUpdate = true;
+        this.smokeInstanced = smokeInst;
+        this.group.add(smokeInst);
+
+        // Transient pooled FX particles (geyser sparks/steam, magma ball trail, collapse debris)
+        const fxCount = this.qualityMode === 'low' ? 28 : 72;
+        const fxGeo = new THREE.DodecahedronGeometry(0.32, 0);
+        const fxMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+        const fxInst = new THREE.InstancedMesh(fxGeo, fxMat, fxCount);
+        fxInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        dummy.position.set(0, -999, 0);
+        dummy.scale.setScalar(0.001);
+        dummy.updateMatrix();
+        const defCol = new THREE.Color(0xf97316);
+        for (let i = 0; i < fxCount; i++) {
+          fxInst.setMatrixAt(i, dummy.matrix);
+          fxInst.setColorAt(i, defCol);
+          this.fxParticles.push({ index: i, active: false, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 1, scale: 1 });
+        }
+        fxInst.instanceMatrix.needsUpdate = true;
+        if (fxInst.instanceColor) fxInst.instanceColor.needsUpdate = true;
+        this.fxInstanced = fxInst;
+        this.group.add(fxInst);
       } else {
         if (courseDef.id === 'volcano') {
           // Warm volcanic gorge floor + InstancedMesh roadside torch bollards & basalt crystals
@@ -1411,27 +1936,29 @@
         }
       }
 
-      // Decorative fluffy spherical clouds positioned high & wide so track sightline stays clear
-      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
-      const cloudGeo = new THREE.SphereGeometry(1, 12, 10);
-      const cloudCount = courseDef.id === 'volcano' || courseDef.theme === 'caldera' ? 10 : 18;
-      for (let i = 0; i < cloudCount; i++) {
-        const cloud = new THREE.Group();
-        const side = i % 2 === 0 ? -1 : 1;
-        cloud.position.set(
-          side * (42 + (i % 3) * 16),
-          28 + (i % 4) * 7,
-          10 - i * (300 / cloudCount)
-        );
-        const puffCount = 3;
-        for (let p = 0; p < puffCount; p++) {
-          const puff = new THREE.Mesh(cloudGeo, cloudMat);
-          puff.scale.set(3.2 + Math.random() * 2.2, 1.8 + Math.random() * 1.1, 2.6 + Math.random() * 1.8);
-          puff.position.set((p - 1) * 3.4, Math.random() * 1.1, 0);
-          cloud.add(puff);
+      // Decorative fluffy spherical clouds positioned high & wide (omitted on dark volcanic Lava Caldera)
+      if (!isCaldera) {
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
+        const cloudGeo = new THREE.SphereGeometry(1, 12, 10);
+        const cloudCount = courseDef.id === 'volcano' ? 10 : 18;
+        for (let i = 0; i < cloudCount; i++) {
+          const cloud = new THREE.Group();
+          const side = i % 2 === 0 ? -1 : 1;
+          cloud.position.set(
+            side * (42 + (i % 3) * 16),
+            28 + (i % 4) * 7,
+            10 - i * (300 / cloudCount)
+          );
+          const puffCount = 3;
+          for (let p = 0; p < puffCount; p++) {
+            const puff = new THREE.Mesh(cloudGeo, cloudMat);
+            puff.scale.set(3.2 + Math.random() * 2.2, 1.8 + Math.random() * 1.1, 2.6 + Math.random() * 1.8);
+            puff.position.set((p - 1) * 3.4, Math.random() * 1.1, 0);
+            cloud.add(puff);
+          }
+          this.group.add(cloud);
+          this.decorClouds.push({ mesh: cloud, baseX: cloud.position.x, phase: i * 0.7 });
         }
-        this.group.add(cloud);
-        this.decorClouds.push({ mesh: cloud, baseX: cloud.position.x, phase: i * 0.7 });
       }
 
       // Build Platforms
@@ -1470,15 +1997,44 @@
           continue;
         }
 
-        const geo = createRoundedBoxGeometry(
-          def.w,
-          def.h,
-          def.d,
-          Math.min(1.15, def.w * 0.2, def.d * 0.2),
-          Math.min(0.22, def.h * 0.26)
-        );
+        const geo = isCaldera
+          ? createWorldUVSlabGeometry(def.w, def.h, def.d, 0.09, def.kind === 'collapse' ? 5.2 : 6.8)
+          : createRoundedBoxGeometry(
+              def.w,
+              def.h,
+              def.d,
+              Math.min(1.15, def.w * 0.2, def.d * 0.2),
+              Math.min(0.22, def.h * 0.26)
+            );
         let mat;
-        if (def.surface === 'boost') {
+        if (isCaldera && def.surface === 'lava') {
+          mat = createLavaShaderMaterial(this.lavaUniforms, {
+            scale: 0.145,
+            waveAmp: 0.0,
+            flowSpeed: 0.09,
+            heatBoost: 1.18,
+            fogColor: courseDef.fogColor,
+            fogDensity: 0.0029,
+          });
+        } else if (isCaldera && def.kind === 'collapse') {
+          mat = new THREE.MeshStandardMaterial({
+            color: 0xa48872,
+            emissive: 0x000000,
+            emissiveIntensity: 0,
+            roughness: 0.92,
+            metalness: 0.04,
+            envMapIntensity: 0.65,
+          });
+          if (calderaPBR) this._registerCalderaPBRMaterial(mat, calderaPBR.cracked);
+        } else if (isCaldera) {
+          mat = new THREE.MeshStandardMaterial({
+            color: def.surface === 'finish' ? 0xb7a99b : 0xb0a398,
+            roughness: 0.9,
+            metalness: 0.06,
+            envMapIntensity: 0.72,
+          });
+          if (calderaPBR) this._registerCalderaPBRMaterial(mat, calderaPBR.rock);
+        } else if (def.surface === 'boost') {
           mat = new THREE.MeshStandardMaterial({
             map: this.boostTex,
             emissive: 0x0891b2,
@@ -1524,7 +2080,7 @@
             roughness: 0.45,
           });
         } else {
-          const usePaving = (courseDef.id === 'volcano' || courseDef.theme === 'caldera') && def.surface !== 'ice' && def.surface !== 'mud';
+          const usePaving = courseDef.id === 'volcano' && def.surface !== 'ice' && def.surface !== 'mud';
           mat = new THREE.MeshStandardMaterial({
             map: def.surface === 'ice' || def.surface === 'mud' ? null : (usePaving ? this.pavingTex : this.tileTex),
             color: def.color || 0x2563eb,
@@ -1536,114 +2092,121 @@
 
         const mesh = new THREE.Mesh(geo, mat);
         mesh.receiveShadow = this.enableShadow;
-        mesh.castShadow = this.enableShadow;
+        mesh.castShadow = this.enableShadow && (!isCaldera || def.surface !== 'lava');
         mesh.position.copy(plat.pos);
         mesh.quaternion.copy(plat.quat);
 
-        // Two-tone chamfered lower hull skirt so platforms have crafted solid thickness
-        if ((def.h || 1) >= 1.1 && def.surface !== 'finish' && def.surface !== 'lava' && def.surface !== 'bounce' && def.kind !== 'blinking') {
-          const hullColor = courseDef.theme === 'caldera' || courseDef.id === 'volcano' ? 0x1c1917 : 0x0f172a;
-          const hullH = Math.max(0.42, (def.h || 1.2) * 0.45);
-          const hullGeo = createRoundedBoxGeometry(
-            Math.max(1.2, (def.w || 4) - 0.55),
-            hullH,
-            Math.max(1.2, (def.d || 4) - 0.55),
-            Math.min(1.0, (def.w || 4) * 0.18, (def.d || 4) * 0.18),
-            0.12
-          );
-          const hullMesh = new THREE.Mesh(
-            hullGeo,
-            new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.65, metalness: 0.15 })
-          );
-          hullMesh.position.y = -(def.h || 1.2) * 0.42;
-          mesh.add(hullMesh);
-        }
+        if (isCaldera) {
+          this._decorateCalderaPlatform(plat, mesh, def, i, calderaPBR, courseDef);
+        } else {
+          // Two-tone chamfered lower hull skirt so platforms have crafted solid thickness
+          if ((def.h || 1) >= 1.1 && def.surface !== 'finish' && def.surface !== 'lava' && def.surface !== 'bounce' && def.kind !== 'blinking') {
+            const hullColor = courseDef.id === 'volcano' ? 0x1c1917 : 0x0f172a;
+            const hullH = Math.max(0.42, (def.h || 1.2) * 0.45);
+            const hullGeo = createRoundedBoxGeometry(
+              Math.max(1.2, (def.w || 4) - 0.55),
+              hullH,
+              Math.max(1.2, (def.d || 4) - 0.55),
+              Math.min(1.0, (def.w || 4) * 0.18, (def.d || 4) * 0.18),
+              0.12
+            );
+            const hullMesh = new THREE.Mesh(
+              hullGeo,
+              new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.65, metalness: 0.15 })
+            );
+            hullMesh.position.y = -(def.h || 1.2) * 0.42;
+            mesh.add(hullMesh);
+          }
 
-        // Racing barrier curbs or rounded guard rails along deck sides
-        const modelsLib = FourWheel.models;
-        const canPlaceBarriers =
-          !def.rx &&
-          !def.ry &&
-          !def.rz &&
-          (!def.kind || def.kind === 'box') &&
-          def.surface === 'normal' &&
-          (def.w || 4) >= 18 &&
-          (def.d || 4) >= 14 &&
-          courseDef.id !== 'volcano' &&
-          courseDef.theme !== 'caldera' &&
-          modelsLib &&
-          modelsLib.has('barrier_red') &&
-          modelsLib.has('barrier_white');
+          // Racing barrier curbs or rounded guard rails along deck sides
+          const modelsLib = FourWheel.models;
+          const canPlaceBarriers =
+            !def.rx &&
+            !def.ry &&
+            !def.rz &&
+            (!def.kind || def.kind === 'box') &&
+            def.surface === 'normal' &&
+            (def.w || 4) >= 18 &&
+            (def.d || 4) >= 14 &&
+            courseDef.id !== 'volcano' &&
+            modelsLib &&
+            modelsLib.has('barrier_red') &&
+            modelsLib.has('barrier_white');
 
-        if (canPlaceBarriers) {
-          const topY = (def.h || 1.2) * 0.5;
-          const sideX = (def.w || 18) * 0.5 - 0.38;
-          const stepLen = 1.48;
-          const countPerSide = Math.max(3, Math.floor(((def.d || 14) - 2.0) / stepLen));
-          for (let bi = 0; bi < countPerSide; bi++) {
-            const zOff = -((countPerSide - 1) * stepLen) * 0.5 + bi * stepLen;
-            const key = bi % 2 === 0 ? 'barrier_red' : 'barrier_white';
-            [-sideX, sideX].forEach((sx) => {
-              const bar = modelsLib.clone(key, {
-                targetHeight: 0.66,
-                rotY: sx < 0 ? Math.PI / 2 : -Math.PI / 2,
-                castShadow: this.enableShadow,
-                receiveShadow: this.enableShadow,
+          if (canPlaceBarriers) {
+            const topY = (def.h || 1.2) * 0.5;
+            const sideX = (def.w || 18) * 0.5 - 0.38;
+            const stepLen = 1.48;
+            const countPerSide = Math.max(3, Math.floor(((def.d || 14) - 2.0) / stepLen));
+            for (let bi = 0; bi < countPerSide; bi++) {
+              const zOff = -((countPerSide - 1) * stepLen) * 0.5 + bi * stepLen;
+              const key = bi % 2 === 0 ? 'barrier_red' : 'barrier_white';
+              [-sideX, sideX].forEach((sx) => {
+                const bar = modelsLib.clone(key, {
+                  targetHeight: 0.66,
+                  rotY: sx < 0 ? Math.PI / 2 : -Math.PI / 2,
+                  castShadow: this.enableShadow,
+                  receiveShadow: this.enableShadow,
+                });
+                if (bar) {
+                  bar.position.set(sx, topY - 0.04, zOff);
+                  mesh.add(bar);
+                }
               });
-              if (bar) {
-                bar.position.set(sx, topY - 0.04, zOff);
-                mesh.add(bar);
-              }
+            }
+          } else if (def.trim) {
+            const trimMat = new THREE.MeshStandardMaterial({ color: def.trim, roughness: 0.32, metalness: 0.1 });
+            const railLen = Math.max(0.5, def.d - 1.0);
+            const railGeo = new THREE.CylinderGeometry(0.22, 0.22, railLen, 12);
+            const capGeo = new THREE.SphereGeometry(0.22, 10, 8);
+            const sideX = def.w * 0.5 - 0.12;
+            const railY = def.h * 0.36;
+
+            [-sideX, sideX].forEach((sx) => {
+              const rail = new THREE.Mesh(railGeo, trimMat);
+              rail.rotation.x = Math.PI / 2;
+              rail.position.set(sx, railY, 0);
+              mesh.add(rail);
+
+              const capF = new THREE.Mesh(capGeo, trimMat);
+              capF.position.set(sx, railY, -railLen * 0.5);
+              mesh.add(capF);
+
+              const capB = new THREE.Mesh(capGeo, trimMat);
+              capB.position.set(sx, railY, railLen * 0.5);
+              mesh.add(capB);
             });
           }
-        } else if (def.trim) {
-          const trimMat = new THREE.MeshStandardMaterial({ color: def.trim, roughness: 0.32, metalness: 0.1 });
-          const railLen = Math.max(0.5, def.d - 1.0);
-          const railGeo = new THREE.CylinderGeometry(0.22, 0.22, railLen, 12);
-          const capGeo = new THREE.SphereGeometry(0.22, 10, 8);
-          const sideX = def.w * 0.5 - 0.12;
-          const railY = def.h * 0.36;
 
-          [-sideX, sideX].forEach((sx) => {
-            const rail = new THREE.Mesh(railGeo, trimMat);
-            rail.rotation.x = Math.PI / 2;
-            rail.position.set(sx, railY, 0);
-            mesh.add(rail);
+          if (def.surface === 'bounce') {
+            const springRim = new THREE.Mesh(
+              createRoundedBoxGeometry(def.w + 0.45, 0.36, def.d + 0.45, 0.9, 0.12),
+              new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xec4899, emissiveIntensity: 0.35, roughness: 0.3 })
+            );
+            springRim.position.y = -0.15;
+            mesh.add(springRim);
+          }
 
-            const capF = new THREE.Mesh(capGeo, trimMat);
-            capF.position.set(sx, railY, -railLen * 0.5);
-            mesh.add(capF);
-
-            const capB = new THREE.Mesh(capGeo, trimMat);
-            capB.position.set(sx, railY, railLen * 0.5);
-            mesh.add(capB);
-          });
-        }
-
-        if (def.surface === 'bounce') {
-          const springRim = new THREE.Mesh(
-            createRoundedBoxGeometry(def.w + 0.45, 0.36, def.d + 0.45, 0.9, 0.12),
-            new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xec4899, emissiveIntensity: 0.35, roughness: 0.3 })
-          );
-          springRim.position.y = -0.15;
-          mesh.add(springRim);
-        }
-
-        if (def.surface === 'finish') {
-          this._decorateFinish(mesh, def);
+          if (def.surface === 'finish') {
+            this._decorateFinish(mesh, def);
+          }
         }
 
         plat.mesh = mesh;
         this.group.add(mesh);
       }
 
-      // Start Gate Arch (aligned to start deck surface, wide enough for 6 racers)
-      const isVolcanic = courseDef.id === 'volcano' || courseDef.theme === 'caldera';
+      // Start Gate Arch (compact theme-matched stone gate on Lava Caldera, no sightline blocking!)
       const startDeck = courseDef.platforms && courseDef.platforms[0];
       const archY = startDeck ? (startDeck.y || 0) + (startDeck.h || 1.2) * 0.5 : 0.2;
-      const archPillar = isVolcanic ? 0x44403c : 0x38bdf8;
-      const archBeam = isVolcanic ? 0xfacc15 : 0xf97316;
-      this._buildArch(0, archY, -7, 24, archPillar, archBeam);
+      if (isCaldera) {
+        this._buildCalderaGate(0, archY, -6.5, 22, false, calderaPBR);
+      } else {
+        const isVolcanic = courseDef.id === 'volcano';
+        const archPillar = isVolcanic ? 0x44403c : 0x38bdf8;
+        const archBeam = isVolcanic ? 0xfacc15 : 0xf97316;
+        this._buildArch(0, archY, -7, 24, archPillar, archBeam);
+      }
 
       // Corner turn markers (especially helpful on zig-zag courses like Neon Factory)
       if (courseDef.id === 'factory') {
@@ -1749,52 +2312,100 @@
           belt.rotation.x = Math.PI / 2;
           group.add(belt);
         } else if (hz.kind === 'geyser') {
+          // Basalt crater vent chimney seated flush on track
+          const ventMat = new THREE.MeshStandardMaterial({ color: 0x3a322d, roughness: 0.95, metalness: 0.06 });
+          if (calderaPBR) this._registerCalderaPBRMaterial(ventMat, calderaPBR.rock);
+          const ventGeo = createTaperedPierGeometry(hz.radius * 0.92, hz.radius * 1.28, 0.72, i * 1.7 + 0.5);
+          const vent = new THREE.Mesh(ventGeo, ventMat);
+          vent.position.y = 0.28;
+          vent.castShadow = this.enableShadow;
+          vent.receiveShadow = this.enableShadow;
+          group.add(vent);
+
+          // Rugged rock rim chunks around vent lip
+          const rimRockGeo = createDisplacedRockGeometry(0.45, 0, i + 3.1, 1.2, 0.65, 1.0);
+          for (let ri = 0; ri < 6; ri++) {
+            const ang = (ri / 6) * Math.PI * 2;
+            const rk = new THREE.Mesh(rimRockGeo, ventMat);
+            rk.position.set(Math.cos(ang) * hz.radius * 0.95, 0.56, Math.sin(ang) * hz.radius * 0.95);
+            rk.rotation.y = ang;
+            group.add(rk);
+          }
+
+          // Molten throat warning ring (keeps exact physics.js contract: userData.ring)
           const ringMat = new THREE.MeshStandardMaterial({
             color: 0x9a3412,
             emissive: 0xea580c,
-            emissiveIntensity: 0.25,
-            roughness: 0.35,
+            emissiveIntensity: 0.45,
+            roughness: 0.3,
           });
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(hz.radius * 0.92, 0.32, 12, 24), ringMat);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(hz.radius * 0.78, 0.24, 10, 22), ringMat);
           ring.rotation.x = Math.PI / 2;
-          ring.position.y = 0.08;
+          ring.position.y = 0.58;
           group.add(ring);
 
-          const pillarMat = new THREE.MeshStandardMaterial({
-            color: 0xf97316,
-            emissive: 0xfacc15,
-            emissiveIntensity: 0.85,
-            transparent: true,
-            opacity: 0.88,
-            roughness: 0.2,
-          });
-          const pillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(hz.radius * 0.65, hz.radius * 0.9, hz.height, 16),
-            pillarMat
+          // Layered animated fire + smoke plume group (centered on Y=0 so physics.js scales from vent upward)
+          const pillar = new THREE.Group();
+          const outerCone = new THREE.Mesh(
+            new THREE.CylinderGeometry(hz.radius * 1.05, hz.radius * 0.58, hz.height, 14, 6, true),
+            createFirePlumeShaderMaterial(this.lavaUniforms, false)
           );
+          const innerCore = new THREE.Mesh(
+            new THREE.CylinderGeometry(hz.radius * 0.48, hz.radius * 0.42, hz.height * 0.92, 12, 4, true),
+            createFirePlumeShaderMaterial(this.lavaUniforms, true)
+          );
+          const plumeHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.emberGlowTex,
+              transparent: true,
+              opacity: 0.78,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          plumeHalo.scale.set(hz.radius * 3.4, hz.radius * 2.6, 1);
+          plumeHalo.position.y = -hz.height * 0.42;
+          pillar.add(outerCone);
+          pillar.add(innerCore);
+          pillar.add(plumeHalo);
           pillar.visible = false;
           group.add(pillar);
           group.userData.ring = ring;
           group.userData.pillar = pillar;
         } else if (hz.kind === 'magma_ball') {
-          const ball = new THREE.Mesh(
-            new THREE.SphereGeometry(hz.radius, 18, 14),
-            new THREE.MeshStandardMaterial({
-              color: 0xf97316,
-              emissive: 0xef4444,
-              emissiveIntensity: 0.85,
-              roughness: 0.25,
-            })
-          );
+          // Craggy tumbling molten boulder wrapped in HDR glowing crack shader
+          const rockGeo = createDisplacedRockGeometry(hz.radius, 2, i * 2.9 + 1.3, 1.06, 0.94, 1.02);
+          const ball = new THREE.Mesh(rockGeo, createMagmaRockShaderMaterial(this.lavaUniforms));
           ball.castShadow = this.enableShadow;
           group.add(ball);
 
-          const shadowMesh = new THREE.Mesh(
-            new THREE.RingGeometry(0.4, hz.radius * 1.25, 22),
-            new THREE.MeshBasicMaterial({
-              color: 0xef4444,
+          const mHalo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.emberGlowTex,
               transparent: true,
-              opacity: 0.55,
+              opacity: 0.72,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          mHalo.scale.set(hz.radius * 3.2, hz.radius * 3.2, 1);
+          group.add(mHalo);
+
+          // Scorch mark disc + clear pulsing target ring on ground
+          const scorch = new THREE.Mesh(
+            new THREE.CircleGeometry(hz.radius * 1.1, 20),
+            new THREE.MeshBasicMaterial({ color: 0x0b0706, transparent: true, opacity: 0.45, depthWrite: false })
+          );
+          scorch.rotation.x = -Math.PI / 2;
+          scorch.position.set(hz.targetPos.x, hz.targetPos.y + 0.04, hz.targetPos.z);
+          this.group.add(scorch);
+
+          const shadowMesh = new THREE.Mesh(
+            new THREE.RingGeometry(hz.radius * 0.55, hz.radius * 1.32, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0xf97316,
+              transparent: true,
+              opacity: 0.72,
               side: THREE.DoubleSide,
               depthWrite: false,
             })
@@ -1812,7 +2423,7 @@
       // Build Checkpoints
       for (let i = 0; i < courseDef.checkpoints.length; i++) {
         const cp = courseDef.checkpoints[i];
-        const cpObj = this._buildCheckpointMesh(cp, i + 1);
+        const cpObj = this._buildCheckpointMesh(cp, i + 1, isCaldera, calderaPBR);
         this.checkpoints.push(cpObj);
       }
 
@@ -1921,6 +2532,346 @@
       }
     }
 
+    _decorateCalderaPlatform(plat, mesh, def, idx, calderaPBR, courseDef) {
+      const halfW = (def.w || 4) * 0.5;
+      const halfH = (def.h || 1.2) * 0.5;
+      const halfD = (def.d || 4) * 0.5;
+
+      // Shared basalt stone, forged iron & ember materials
+      const rockTrimMat = new THREE.MeshStandardMaterial({
+        color: 0x62564d,
+        roughness: 0.94,
+        metalness: 0.05,
+        envMapIntensity: 0.52,
+      });
+      if (calderaPBR) this._registerCalderaPBRMaterial(rockTrimMat, calderaPBR.rock);
+
+      const ironMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1715,
+        roughness: 0.82,
+        metalness: 0.3,
+        envMapIntensity: 0.4,
+      });
+
+      // Surface-specific flat inlays (strictly visual, zero collision shift!)
+      if (def.surface === 'lava') {
+        const frameMat = ironMat;
+        if (def.kind === 'moving') {
+          // Guide rails anchored on track beneath the moving lava stream
+          const railSpan = 22;
+          const guide = new THREE.Group();
+          [-halfD - 0.18, halfD + 0.18].forEach((rz) => {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(railSpan, 0.24, 0.28), frameMat);
+            beam.position.set(def.x, def.y - 0.02, def.z + rz);
+            guide.add(beam);
+          });
+          [-railSpan * 0.45, railSpan * 0.45].forEach((rx) => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.7, 8), frameMat);
+            post.position.set(def.x + rx, def.y + 0.1, def.z - halfD - 0.18);
+            guide.add(post);
+            const post2 = post.clone();
+            post2.position.z = def.z + halfD + 0.18;
+            guide.add(post2);
+          });
+          this.group.add(guide);
+        }
+        return;
+      }
+
+      if (def.surface === 'boost') {
+        const strip = new THREE.Mesh(
+          new THREE.PlaneGeometry(Math.min(def.w * 0.58, 7.6), def.d - 0.8),
+          new THREE.MeshStandardMaterial({
+            map: this.boostTex,
+            color: 0x7dd3fc,
+            emissive: 0x0ea5e9,
+            emissiveIntensity: 0.85,
+            roughness: 0.25,
+          })
+        );
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.y = halfH + 0.025;
+        mesh.add(strip);
+      } else if (def.surface === 'finish') {
+        const finishLine = new THREE.Mesh(
+          new THREE.PlaneGeometry(def.w - 3.6, 4.2),
+          new THREE.MeshStandardMaterial({ map: this.finishTex, roughness: 0.6 })
+        );
+        finishLine.rotation.x = -Math.PI / 2;
+        finishLine.position.set(0, halfH + 0.025, 2.2);
+        mesh.add(finishLine);
+        this._decorateCalderaFinish(mesh, def, calderaPBR);
+      }
+
+      // Crisp low stone/forged-iron side curb stones matching exact flat OBB edges
+      if (def.kind !== 'collapse' && def.surface !== 'finish') {
+        const curbMat = def.trim === 0x22c55e
+          ? new THREE.MeshStandardMaterial({ color: 0x3b4d3e, emissive: 0x15803d, emissiveIntensity: 0.28, roughness: 0.72 })
+          : ironMat;
+        const curbGeo = new THREE.BoxGeometry(0.32, 0.18, def.d - 0.6);
+        [-halfW + 0.18, halfW - 0.18].forEach((cx) => {
+          const curb = new THREE.Mesh(curbGeo, curbMat);
+          curb.position.set(cx, halfH + 0.06, 0);
+          curb.castShadow = this.enableShadow;
+          curb.receiveShadow = this.enableShadow;
+          mesh.add(curb);
+        });
+      }
+
+      // Irregular rocky basalt rim outcrops tucked strictly below/outside flat driving edge (visual only!)
+      const rimStep = def.kind === 'collapse' ? 3.2 : 4.6;
+      const rimCount = Math.max(2, Math.floor(def.d / rimStep));
+      const rimGeo = createDisplacedRockGeometry(1.0, 0, idx * 1.9 + 0.7, 1.0, 0.72, 1.25);
+      for (let ri = 0; ri < rimCount; ri++) {
+        const zOff = -halfD + 1.6 + (rimCount === 1 ? 0 : (ri / (rimCount - 1)) * (def.d - 3.2));
+        [-1, 1].forEach((side) => {
+          const rScale = def.kind === 'collapse' ? 0.78 + ((ri + idx) % 2) * 0.22 : 1.05 + ((ri + idx) % 3) * 0.28;
+          const outcrop = new THREE.Mesh(rimGeo, rockTrimMat);
+          outcrop.position.set(side * (halfW - 0.05), -halfH * 0.42 - 0.28, zOff);
+          outcrop.scale.set(rScale * 0.75, rScale * 0.9, rScale * 1.1);
+          outcrop.rotation.y = (ri * 1.3 + side * 0.5);
+          mesh.add(outcrop);
+        });
+      }
+
+      // Cracked ember glow strip beneath collapsing stones + sagging forged-iron anchor chains
+      if (def.kind === 'collapse') {
+        const underGlow = new THREE.Mesh(
+          new THREE.BoxGeometry(def.w * 0.78, 0.12, def.d * 0.78),
+          new THREE.MeshBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.42 })
+        );
+        underGlow.position.y = -halfH - 0.04;
+        mesh.add(underGlow);
+
+        const chainStartZ = -213;
+        const chainEndZ = -245;
+        const anchorZ = Math.abs(def.z - chainStartZ) < Math.abs(def.z - chainEndZ) ? chainStartZ : chainEndZ;
+        [-halfW + 0.4, halfW - 0.4].forEach((ox) => {
+          const pts = [];
+          for (let s = 0; s <= 5; s++) {
+            const t = s / 5;
+            pts.push(new THREE.Vector3(
+              def.x + ox,
+              THREE.MathUtils.lerp(def.y - halfH, 14.5, t) - Math.sin(t * Math.PI) * 1.1,
+              THREE.MathUtils.lerp(def.z, anchorZ, t)
+            ));
+          }
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const chainMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.09, 5, false), ironMat);
+          this.group.add(chainMesh);
+        });
+
+        this.collapseStates.push({ plat, lastState: plat.collapseState });
+        return;
+      }
+
+      // Tapered basalt cliff support piers reaching down into caldera lava floor (NO floating platforms!)
+      const floorY = -14.8;
+      const worldTopY = def.y - halfH;
+      const pierHeight = Math.max(4, worldTopY - floorY + 0.8);
+      const midY = floorY + pierHeight * 0.5;
+      const rxSlope = Math.sin(def.rx || 0);
+
+      const pierSpots = [];
+      if (def.d >= 26) {
+        pierSpots.push([-halfW * 0.52, -halfD * 0.48], [halfW * 0.52, -halfD * 0.48], [-halfW * 0.52, halfD * 0.48], [halfW * 0.52, halfD * 0.48]);
+      } else if (def.w >= 16) {
+        pierSpots.push([-halfW * 0.5, 0], [halfW * 0.5, 0]);
+      } else {
+        pierSpots.push([0, -halfD * 0.36], [0, halfD * 0.36]);
+      }
+
+      pierSpots.forEach((sp, pi) => {
+        const adjTopY = def.y + sp[1] * rxSlope - halfH * 0.65;
+        const pH = Math.max(4, adjTopY - floorY);
+        const topR = Math.min(2.6, Math.max(1.3, def.w * 0.14));
+        const botR = topR * 1.68;
+        const pier = new THREE.Mesh(createTaperedPierGeometry(topR, botR, pH, idx * 2.1 + pi * 1.3), rockTrimMat);
+        pier.position.set(def.x + sp[0], floorY + pH * 0.5, def.z + sp[1]);
+        pier.receiveShadow = this.enableShadow;
+        pier.castShadow = this.enableShadow;
+        this.group.add(pier);
+      });
+
+      // Small corner ember braziers on checkpoints for dramatic diorama foreground lighting
+      if (def.trim === 0x22c55e && def.w >= 18) {
+        [-halfW + 0.85, halfW - 0.85].forEach((bx) => {
+          const brazier = this._createBrazier(ironMat, 1.05);
+          brazier.position.set(bx, halfH, halfD - 1.2);
+          mesh.add(brazier);
+        });
+      }
+      // Subtle iron guide posts along steep caldera ramps
+      if (def.rx && def.rx > 0.15) {
+        const postCount = Math.max(2, Math.floor(def.d / 9));
+        for (let pi = 0; pi < postCount; pi++) {
+          const pz = -halfD + 2.5 + (pi / Math.max(1, postCount - 1)) * (def.d - 5);
+          [-halfW + 0.25, halfW - 0.25].forEach((px) => {
+            const pMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.9, 6), ironMat);
+            pMesh.position.set(px, halfH + 0.45, pz);
+            mesh.add(pMesh);
+          });
+        }
+      }
+      void midY;
+      void courseDef;
+    }
+
+    _createBrazier(ironMat, height) {
+      const g = new THREE.Group();
+      const h = height || 1.2;
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, h, 8), ironMat);
+      stand.position.y = h * 0.5;
+      g.add(stand);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.32, 8), ironMat);
+      bowl.position.y = h + 0.1;
+      g.add(bowl);
+      const coal = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.28, 0),
+        new THREE.MeshBasicMaterial({ color: 0xff9a2e })
+      );
+      coal.scale.set(1.1, 0.65, 1.1);
+      coal.position.y = h + 0.28;
+      g.add(coal);
+      const flame = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.emberGlowTex,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      flame.scale.set(1.65, 1.9, 1);
+      flame.position.y = h + 0.65;
+      g.add(flame);
+      return g;
+    }
+
+    _buildCalderaGate(x, y, z, width, isFinish, calderaPBR) {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x7c6f64,
+        roughness: 0.94,
+        metalness: 0.06,
+        envMapIntensity: 0.65,
+      });
+      if (calderaPBR) this._registerCalderaPBRMaterial(stoneMat, calderaPBR.rock);
+
+      const ironMat = new THREE.MeshStandardMaterial({
+        color: 0x191513,
+        roughness: 0.84,
+        metalness: 0.28,
+        envMapIntensity: 0.35,
+      });
+
+      const pillarH = isFinish ? 7.6 : 6.8;
+      const halfSpan = width * 0.5;
+      const pGeo = createWorldUVSlabGeometry(1.5, pillarH, 1.65, 0.08, 4.0);
+      const baseGeo = createWorldUVSlabGeometry(2.15, 0.75, 2.3, 0.08, 4.0);
+      const capGeo = createWorldUVSlabGeometry(1.9, 0.55, 2.05, 0.07, 4.0);
+
+      [-halfSpan, halfSpan].forEach((px) => {
+        const base = new THREE.Mesh(baseGeo, stoneMat);
+        base.position.set(px, 0.375, 0);
+        base.castShadow = this.enableShadow;
+        base.receiveShadow = this.enableShadow;
+        group.add(base);
+
+        const pillar = new THREE.Mesh(pGeo, stoneMat);
+        pillar.position.set(px, pillarH * 0.5, 0);
+        pillar.castShadow = this.enableShadow;
+        pillar.receiveShadow = this.enableShadow;
+        group.add(pillar);
+
+        const cap = new THREE.Mesh(capGeo, stoneMat);
+        cap.position.set(px, pillarH + 0.15, 0);
+        cap.castShadow = this.enableShadow;
+        group.add(cap);
+
+        const brazier = this._createBrazier(ironMat, 0.55);
+        brazier.position.set(px, pillarH + 0.42, 0);
+        group.add(brazier);
+      });
+
+      // Riveted iron lintel crossbar (compact & thin so sightline stays completely open!)
+      const barY = pillarH - 0.18;
+      const upperBar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.36, 0.42), ironMat);
+      upperBar.position.set(0, barY, 0);
+      upperBar.castShadow = this.enableShadow;
+      group.add(upperBar);
+
+      const lowerBar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.8, 0.22, 0.34), ironMat);
+      lowerBar.position.set(0, barY - 0.62, 0);
+      group.add(lowerBar);
+
+      // Subtle iron truss struts
+      const strutCount = 8;
+      for (let si = 0; si <= strutCount; si++) {
+        const sx = -halfSpan + 1.4 + (si / strutCount) * (width - 2.8);
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.18), ironMat);
+        strut.position.set(sx, barY - 0.31, 0);
+        group.add(strut);
+      }
+
+      // Compact banner strip in center (checkered for finish, forged ember-gold emblem for start)
+      if (isFinish) {
+        const banner = new THREE.Mesh(
+          new THREE.BoxGeometry(10.5, 0.72, 0.12),
+          new THREE.MeshStandardMaterial({ map: this.finishTex, roughness: 0.55 })
+        );
+        banner.position.set(0, barY - 0.31, 0.2);
+        group.add(banner);
+      } else {
+        const emblem = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 0.48, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x3d190a, emissive: 0xc2410c, emissiveIntensity: 0.18, roughness: 0.75, metalness: 0.18 })
+        );
+        emblem.position.set(0, barY - 0.31, 0.22);
+        group.add(emblem);
+      }
+
+      this.group.add(group);
+    }
+
+    _decorateCalderaFinish(mesh, def, calderaPBR) {
+      const topY = (def.h || 1.8) * 0.5;
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x26211f, roughness: 0.5, metalness: 0.78 });
+      const gateLocal = new THREE.Group();
+      // Place compact stone finish gate centered over the finish podium
+      this._buildCalderaGate(def.x, def.y + topY, def.z - 2.0, def.w * 0.78, true, calderaPBR);
+      void gateLocal;
+
+      const modelsLib = FourWheel.models;
+      if (modelsLib && modelsLib.has('trophy')) {
+        const pedestal = new THREE.Mesh(
+          createWorldUVSlabGeometry(3.4, 1.0, 3.4, 0.08, 3.5),
+          new THREE.MeshStandardMaterial({ color: 0x3a322d, roughness: 0.8, metalness: 0.2 })
+        );
+        pedestal.position.set(0, topY + 0.5, -6.5);
+        pedestal.receiveShadow = this.enableShadow;
+        mesh.add(pedestal);
+
+        const trophy = modelsLib.clone('trophy', {
+          targetHeight: 3.4,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.4,
+          castShadow: this.enableShadow,
+        });
+        trophy.position.set(0, topY + 1.05, -6.5);
+        mesh.add(trophy);
+        this.finishTrophy = trophy;
+      }
+
+      [-def.w * 0.36, def.w * 0.36].forEach((bx) => {
+        const b = this._createBrazier(ironMat, 1.4);
+        b.position.set(bx, topY, 6.2);
+        mesh.add(b);
+      });
+    }
+
     _buildArch(x, y, z, width, colorA, colorB) {
       const group = new THREE.Group();
       group.position.set(x, y, z);
@@ -2027,41 +2978,47 @@
       this.group.add(group);
     }
 
-    _buildCheckpointMesh(cp, index) {
+    _buildCheckpointMesh(cp, index, isCaldera, calderaPBR) {
       const group = new THREE.Group();
       group.position.set(cp.x, cp.y - 0.1, cp.z);
 
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.3 });
+      const poleMat = isCaldera
+        ? new THREE.MeshStandardMaterial({ color: 0x574c44, roughness: 0.9, metalness: 0.1 })
+        : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.3 });
+      if (isCaldera && calderaPBR) this._registerCalderaPBRMaterial(poleMat, calderaPBR.rock);
+
       const flagMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 0.4,
+        color: isCaldera ? 0xf59e0b : 0x38bdf8,
+        emissive: isCaldera ? 0xd97706 : 0x0284c7,
+        emissiveIntensity: isCaldera ? 0.52 : 0.4,
         roughness: 0.28,
       });
 
-      const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 5, 16), poleMat);
-      poleL.position.set(-5.8, 2.5, 0);
+      const poleL = isCaldera
+        ? new THREE.Mesh(createWorldUVSlabGeometry(0.65, 4.4, 0.65, 0.06, 3.0), poleMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 5, 16), poleMat);
+      poleL.position.set(-5.8, isCaldera ? 2.2 : 2.5, 0);
       group.add(poleL);
 
       const poleR = poleL.clone();
       poleR.position.x = 5.8;
       group.add(poleR);
 
-      const orbGeo = new THREE.SphereGeometry(0.34, 14, 12);
+      const orbGeo = new THREE.SphereGeometry(isCaldera ? 0.28 : 0.34, 14, 12);
       const orbL = new THREE.Mesh(orbGeo, flagMat);
-      orbL.position.set(-5.8, 4.9, 0);
+      orbL.position.set(-5.8, isCaldera ? 4.5 : 4.9, 0);
       group.add(orbL);
       const orbR = orbL.clone();
       orbR.position.x = 5.8;
       group.add(orbR);
 
-      const strip = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 11.6, 16), flagMat);
+      const strip = new THREE.Mesh(new THREE.CylinderGeometry(isCaldera ? 0.13 : 0.22, isCaldera ? 0.13 : 0.22, 11.6, 14), flagMat);
       strip.rotation.z = Math.PI / 2;
-      strip.position.set(0, 4.9, 0);
+      strip.position.set(0, isCaldera ? 4.5 : 4.9, 0);
       group.add(strip);
 
       const modelsLib = FourWheel.models;
-      if (modelsLib && modelsLib.has('flag_checkers')) {
+      if (!isCaldera && modelsLib && modelsLib.has('flag_checkers')) {
         [-5.8, 5.8].forEach((fx) => {
           const fl = modelsLib.clone('flag_checkers', { targetHeight: 2.2, castShadow: this.enableShadow });
           fl.position.set(fx, 5.0, 0);
@@ -2181,6 +3138,7 @@
         dd.mesh.position.y = dd.baseY + Math.cos(simTime * 1.6 + dd.phase) * 0.9;
         dd.mesh.rotation.y = Math.sin(simTime * 0.5 + dd.phase) * 0.4;
       }
+      this.lavaUniforms.uTime.value = simTime;
       this.oceanTex.offset.x += 0.08 * dt;
       this.oceanTex.offset.y += 0.05 * dt;
       this.oceanNormalTex.offset.x -= 0.09 * dt;
@@ -2192,13 +3150,132 @@
         for (let i = 0; i < this.ashData.length; i++) {
           const a = this.ashData[i];
           a.y += a.speed * dt;
-          if (a.y > 38) a.y = -8;
+          if (a.y > 40) a.y = -8;
           dummy.position.set(a.x + Math.sin(simTime * 1.3 + a.phase) * 0.9, a.y, a.z);
+          dummy.rotation.set(simTime * 0.8 + a.phase, simTime * 1.1, 0);
           dummy.scale.setScalar(a.scale);
           dummy.updateMatrix();
           this.ashInstanced.setMatrixAt(i, dummy.matrix);
         }
         this.ashInstanced.instanceMatrix.needsUpdate = true;
+      }
+
+      if (this.smokeInstanced && this.smokeData.length > 0) {
+        const dummy = this._smokeDummy || (this._smokeDummy = new THREE.Object3D());
+        for (let i = 0; i < this.smokeData.length; i++) {
+          const s = this.smokeData[i];
+          s.y += s.speed * dt;
+          if (s.y > 30) s.y = -9;
+          dummy.position.set(s.x + Math.sin(simTime * 0.45 + s.phase) * 1.8, s.y, s.z);
+          dummy.rotation.set(0, Math.sin(simTime * 0.25 + s.phase) * 0.25, simTime * 0.12 + s.phase);
+          dummy.scale.setScalar(s.scale * (0.9 + Math.sin(simTime * 0.5 + s.phase) * 0.15));
+          dummy.updateMatrix();
+          this.smokeInstanced.setMatrixAt(i, dummy.matrix);
+        }
+        this.smokeInstanced.instanceMatrix.needsUpdate = true;
+      }
+
+      // Dynamic volcanic FX bursts: geyser plumes, magma ball trails & collapsing stone debris
+      if (this.fxInstanced && this.fxParticles.length > 0) {
+        for (let i = 0; i < this.hazards.length; i++) {
+          const hz = this.hazards[i];
+          if (hz.kind === 'geyser') {
+            if (hz.geyserState === 'warning' && Math.random() < 0.35) {
+              this._spawnFxParticle(
+                hz.origin.x + (Math.random() - 0.5) * hz.radius,
+                hz.origin.y + 0.65,
+                hz.origin.z + (Math.random() - 0.5) * hz.radius,
+                (Math.random() - 0.5) * 1.5,
+                4.2 + Math.random() * 2.5,
+                (Math.random() - 0.5) * 1.5,
+                0.7,
+                0.55 + Math.random() * 0.4,
+                0xfacc15
+              );
+            } else if (hz.geyserState === 'erupting' && Math.random() < 0.85) {
+              this._spawnFxParticle(
+                hz.origin.x + (Math.random() - 0.5) * hz.radius * 0.9,
+                hz.origin.y + 1.0,
+                hz.origin.z + (Math.random() - 0.5) * hz.radius * 0.9,
+                (Math.random() - 0.5) * 3.8,
+                9.5 + Math.random() * 6.0,
+                (Math.random() - 0.5) * 3.8,
+                0.85,
+                0.85 + Math.random() * 0.65,
+                Math.random() < 0.6 ? 0xf97316 : 0x3b312d
+              );
+            }
+          } else if (hz.kind === 'magma_ball' && hz.active && Math.random() < 0.7) {
+            this._spawnFxParticle(
+              hz.headPos.x + (Math.random() - 0.5) * 0.9,
+              hz.headPos.y + (Math.random() - 0.5) * 0.7,
+              hz.headPos.z + (Math.random() - 0.5) * 0.9,
+              (Math.random() - 0.5) * 1.8,
+              1.6 + Math.random() * 2.2,
+              (Math.random() - 0.5) * 1.8,
+              0.65,
+              0.7 + Math.random() * 0.5,
+              Math.random() < 0.55 ? 0xfb923c : 0x2d2522
+            );
+          }
+        }
+
+        for (let i = 0; i < this.collapseStates.length; i++) {
+          const cs = this.collapseStates[i];
+          const cur = cs.plat.collapseState;
+          if (cur === 'cracking' && Math.random() < 0.4) {
+            this._spawnFxParticle(
+              cs.plat.pos.x + (Math.random() - 0.5) * cs.plat.half.x * 1.6,
+              cs.plat.pos.y - cs.plat.half.y,
+              cs.plat.pos.z + (Math.random() - 0.5) * cs.plat.half.z * 1.6,
+              (Math.random() - 0.5) * 2.0,
+              -3.5,
+              (Math.random() - 0.5) * 2.0,
+              0.7,
+              0.65,
+              0x7c6f64
+            );
+          } else if (cs.lastState === 'cracking' && cur === 'collapsed') {
+            for (let k = 0; k < 10; k++) {
+              this._spawnFxParticle(
+                cs.plat.pos.x + (Math.random() - 0.5) * cs.plat.half.x * 1.8,
+                cs.plat.pos.y,
+                cs.plat.pos.z + (Math.random() - 0.5) * cs.plat.half.z * 1.8,
+                (Math.random() - 0.5) * 5.0,
+                1.5 + Math.random() * 3.5,
+                (Math.random() - 0.5) * 5.0,
+                1.1,
+                1.0 + Math.random() * 0.7,
+                k % 3 === 0 ? 0xf97316 : 0x574c44
+              );
+            }
+          }
+          cs.lastState = cur;
+        }
+
+        const fDummy = this._fxDummy || (this._fxDummy = new THREE.Object3D());
+        for (let i = 0; i < this.fxParticles.length; i++) {
+          const p = this.fxParticles[i];
+          if (!p.active) continue;
+          p.age += dt;
+          if (p.age >= p.life) {
+            p.active = false;
+            fDummy.position.set(0, -999, 0);
+            fDummy.scale.setScalar(0.001);
+          } else {
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+            p.vy -= 4.5 * dt;
+            const fade = 1 - p.age / p.life;
+            fDummy.position.set(p.x, p.y, p.z);
+            fDummy.rotation.set(p.age * 3.0, p.age * 2.2, 0);
+            fDummy.scale.setScalar(p.scale * (0.35 + fade * 0.85));
+          }
+          fDummy.updateMatrix();
+          this.fxInstanced.setMatrixAt(i, fDummy.matrix);
+        }
+        this.fxInstanced.instanceMatrix.needsUpdate = true;
       }
       for (let i = 0; i < this.coins.length; i++) {
         const coin = this.coins[i];
