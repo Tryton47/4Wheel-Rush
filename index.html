@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta property="og:title" content="4Wheel Rush 3D - Balap Rintangan Kursi Roda" />
@@ -22,6 +23,7 @@
     <canvas id="game-canvas" aria-label="Arena 3D 4Wheel Rush"></canvas>
     <div id="speed-lines" class="speed-lines hidden" aria-hidden="true"></div>
     <div id="impact-flash" class="impact-flash" aria-hidden="true"></div>
+    <div id="finish-confetti" class="finish-confetti hidden" aria-hidden="true"></div>
 
     <!-- Boot / Loading / Error Screen -->
     <div id="boot-overlay" class="overlay active" role="status" aria-live="polite">
@@ -340,14 +342,21 @@
       </div>
     </div>
 
+    <!-- Finish Celebration Banner (unobstructed party moment before result modal) -->
+    <div id="finish-banner" class="finish-banner hidden" aria-live="assertive">
+      <span id="finish-banner-badge" class="finish-banner-badge">FINISH!</span>
+      <strong id="finish-banner-title">JUARA 1!</strong>
+      <span id="finish-banner-sub">Menyiapkan hasil balapan...</span>
+    </div>
+
     <!-- Finish Modal -->
     <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="modal-card modal-narrow result-card">
         <div class="result-trophy" aria-hidden="true">
           <svg viewBox="0 0 64 64" width="48" height="48" fill="none">
-            <path d="M20 12h24v16c0 8.5-5.4 14-12 14s-12-5.5-12-14V12z" fill="#fbbf24" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/>
-            <path d="M20 16h-7c0 9 3 13 7 14M44 16h7c0 9-3 13-7 14" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M32 42v9M22 52h20" stroke="#fef08a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M20 12h24v16c0 8.5-5.4 14-12 14s-12-5.5-12-14V12z" fill="#f5c16c" stroke="#fef3c7" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M20 16h-7c0 9 3 13 7 14M44 16h7c0 9-3 13-7 14" stroke="#d97706" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 42v9M22 52h20" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/>
           </svg>
         </div>
         <span id="result-badge" class="result-badge">FINISH!</span>
@@ -373,7 +382,11 @@
           </div>
         </div>
 
-        <div class="stack-actions">
+        <p id="result-actions-lock" class="result-lock-note hidden">
+          Opsi lanjutan tersedia dalam <strong id="result-lock-sec">5</strong> detik...
+        </p>
+
+        <div id="result-actions" class="stack-actions">
           <button id="btn-next-course" class="btn btn-primary" type="button">Lintasan Berikutnya</button>
           <button id="btn-share-result" class="btn btn-secondary" type="button">Salin Hasil Balapan</button>
           <button id="btn-play-again" class="btn btn-secondary" type="button">Main Lagi</button>
@@ -387,7 +400,15 @@
   <!-- Three.js UMD r147 works smoothly on both http(s) and direct file:// opening -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/RGBELoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/models.js"></script>
   <script defer src="js/physics.js"></script>
