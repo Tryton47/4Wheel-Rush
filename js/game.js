@@ -140,6 +140,10 @@
       this.hitstopTimer = 0;
       this.camOrbitYaw = 0;
       this.camOrbitPitch = 0;
+      this.finishWaveTimer = 0;
+      this.finishModalDelay = 0;
+      this.finishActionsDelay = 0;
+      this.finishOrbitAngle = 0;
       this.toastTimer = 0;
       this.maxHeightReached = 0;
       this.stuntCombo = 0;
@@ -260,6 +264,14 @@
         btnPauseOptions: q('btn-pause-options'),
         btnQuit: q('btn-quit'),
         resultModal: q('result-modal'),
+        finishConfetti: q('finish-confetti'),
+        finishBanner: q('finish-banner'),
+        finishBannerBadge: q('finish-banner-badge'),
+        finishBannerTitle: q('finish-banner-title'),
+        finishBannerSub: q('finish-banner-sub'),
+        resultActionsLock: q('result-actions-lock'),
+        resultLockSec: q('result-lock-sec'),
+        resultActions: q('result-actions'),
         resultBadge: q('result-badge'),
         resultTitle: q('result-title'),
         resultSubtitle: q('result-subtitle'),
@@ -361,6 +373,11 @@
 
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(64, global.innerWidth / global.innerHeight, 0.2, 680);
+      this.defaultEnvTex = null;
+      this.calderaEnvTex = null;
+      this.calderaEnvLoading = false;
+      this.composer = null;
+      this.bloomPass = null;
 
       // Balanced Sky IBL for crisp metallic sheen without washing out colors
       if (THREE.PMREMGenerator) {
@@ -389,7 +406,8 @@
           envTex.mapping = THREE.EquirectangularReflectionMapping;
           envTex.encoding = THREE.sRGBEncoding;
           const pmrem = new THREE.PMREMGenerator(this.renderer);
-          this.scene.environment = pmrem.fromEquirectangular(envTex).texture;
+          this.defaultEnvTex = pmrem.fromEquirectangular(envTex).texture;
+          this.scene.environment = this.defaultEnvTex;
           envTex.dispose();
           pmrem.dispose();
         } catch (_e) {
@@ -397,11 +415,13 @@
         }
       }
 
-      // Rich, high-contrast Buggy-Racing lighting (Ambient + Hemisphere + Directional Sun with Shadow)
+      // Rich, high-contrast lighting (Ambient + Hemisphere + Directional Sun with Shadow)
       const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+      this.ambientLight = ambient;
       this.scene.add(ambient);
 
       const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.38);
+      this.hemiLight = hemi;
       this.scene.add(hemi);
 
       const isSmallOrTouch = this.isTouchDevice || global.innerWidth <= 900;
@@ -426,10 +446,12 @@
 
       const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.28);
       rimLight.position.set(-24, 18, -22);
+      this.rimLight = rimLight;
       this.scene.add(rimLight);
 
-      this.world = new FourWheel.courses.CourseWorld(this.scene, highQ, qCfg.maxWorldParticles);
+      this.world = new FourWheel.courses.CourseWorld(this.scene, highQ, qCfg.maxWorldParticles, qCfg.mode);
       this.particles = new FourWheel.wheelchair.ParticleSystem(this.scene, qCfg.particleCount);
+      this._initComposer();
 
       this.camPos = new THREE.Vector3(0, 6, 14);
       this.camLook = new THREE.Vector3(0, 2, -6);
@@ -451,13 +473,164 @@
       this._syncFullscreenButtons();
     }
 
+    _initComposer() {
+      if (
+        !THREE.EffectComposer ||
+        !THREE.RenderPass ||
+        !THREE.UnrealBloomPass ||
+        !THREE.ShaderPass ||
+        !THREE.GammaCorrectionShader
+      ) {
+        return;
+      }
+      try {
+        const w = global.innerWidth;
+        const h = global.innerHeight;
+        const qCfg = this._getQualityConfig();
+        const composer = new THREE.EffectComposer(this.renderer);
+        composer.setPixelRatio(qCfg.pixelRatio);
+        composer.setSize(w, h);
+        const renderPass = new THREE.RenderPass(this.scene, this.camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new THREE.UnrealBloomPass(
+          new THREE.Vector2(w, h),
+          0.32, // strength: subtle cinematic glow on HDR lava cracks & flame cores only
+          0.38, // radius
+          0.95  // threshold
+        );
+        composer.addPass(bloomPass);
+
+        const gammaPass = new THREE.ShaderPass(THREE.GammaCorrectionShader);
+        composer.addPass(gammaPass);
+
+        this.composer = composer;
+        this.bloomPass = bloomPass;
+      } catch (_e) {
+        this.composer = null;
+        this.bloomPass = null;
+      }
+    }
+
+    _useBloomComposer() {
+      return !!(
+        this.composer &&
+        this.save.quality === 'high' &&
+        !this.autoDowngraded &&
+        this.world &&
+        this.world.def &&
+        this.world.def.theme === 'caldera'
+      );
+    }
+
+    _loadCalderaEnv() {
+      if (this.calderaEnvTex || this.calderaEnvLoading) return;
+      const canFetchHttp =
+        global.location && global.location.protocol && global.location.protocol.startsWith('http');
+      if (!canFetchHttp || !THREE.RGBELoader || !THREE.PMREMGenerator) return;
+
+      this.calderaEnvLoading = true;
+      const loader = new THREE.RGBELoader();
+      if (THREE.HalfFloatType && loader.setDataType) {
+        loader.setDataType(THREE.HalfFloatType);
+      }
+      loader.load(
+        'assets/hdri/belfast_sunset_puresky_1k.hdr',
+        (hdrTex) => {
+          try {
+            if (!hdrTex || !hdrTex.image || !hdrTex.image.data) {
+              if (hdrTex && hdrTex.dispose) hdrTex.dispose();
+              return;
+            }
+            const pmrem = new THREE.PMREMGenerator(this.renderer);
+            pmrem.compileEquirectangularShader();
+            const envRT = pmrem.fromEquirectangular(hdrTex);
+            hdrTex.dispose();
+            pmrem.dispose();
+            if (envRT && envRT.texture) {
+              this.calderaEnvTex = envRT.texture;
+              if (this.world && this.world.def && this.world.def.theme === 'caldera') {
+                this.scene.environment = this.calderaEnvTex;
+              }
+            }
+          } catch (_e) {
+            // Keep procedural fallback env if PMREM fails
+          } finally {
+            this.calderaEnvLoading = false;
+          }
+        },
+        undefined,
+        () => {
+          this.calderaEnvLoading = false;
+        }
+      );
+    }
+
+    _applyThemeLighting(courseDef) {
+      const isCaldera = !!(courseDef && courseDef.theme === 'caldera');
+      if (isCaldera) {
+        if (this.ambientLight) {
+          this.ambientLight.color.setHex(0xffd2b3);
+          this.ambientLight.intensity = 0.12;
+        }
+        if (this.hemiLight) {
+          this.hemiLight.color.setHex(0xffad73);
+          this.hemiLight.groundColor.setHex(0x3f1207);
+          this.hemiLight.intensity = 0.24;
+        }
+        if (this.sunLight) {
+          this.sunLight.color.setHex(0xffbd75);
+          this.sunLight.intensity = 1.48;
+        }
+        if (this.rimLight) {
+          this.rimLight.color.setHex(0xea580c);
+          this.rimLight.intensity = 0.56;
+        }
+        this.renderer.toneMappingExposure = 0.94;
+        if (this.calderaEnvTex) {
+          this.scene.environment = this.calderaEnvTex;
+        } else {
+          this.scene.environment = this.defaultEnvTex;
+          this._loadCalderaEnv();
+        }
+      } else {
+        if (this.ambientLight) {
+          this.ambientLight.color.setHex(0xffffff);
+          this.ambientLight.intensity = 0.35;
+        }
+        if (this.hemiLight) {
+          this.hemiLight.color.setHex(0xdbeafe);
+          this.hemiLight.groundColor.setHex(0x1e293b);
+          this.hemiLight.intensity = 0.38;
+        }
+        if (this.sunLight) {
+          this.sunLight.color.setHex(0xfff5d6);
+          this.sunLight.intensity = 1.1;
+        }
+        if (this.rimLight) {
+          this.rimLight.color.setHex(0x38bdf8);
+          this.rimLight.intensity = 0.28;
+        }
+        this.renderer.toneMappingExposure = 0.94;
+        this.scene.environment = this.defaultEnvTex;
+      }
+    }
+
     _onResize() {
       const w = global.innerWidth;
       const h = global.innerHeight;
+      const qCfg = this._getQualityConfig();
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setPixelRatio(this._getQualityConfig().pixelRatio);
+      this.renderer.setPixelRatio(qCfg.pixelRatio);
       this.renderer.setSize(w, h, false);
+      if (this.composer) {
+        this.composer.setPixelRatio(qCfg.pixelRatio);
+        this.composer.setSize(w, h);
+      }
+      if (this.bloomPass) {
+        this.bloomPass.resolution.set(w, h);
+      }
       this._updateTouchVisibility();
     }
 
@@ -656,6 +829,10 @@
         const shadowSize = qCfg.enableShadow ? (isSmallOrTouch ? 1024 : 2048) : 1024;
         this.renderer.setPixelRatio(qCfg.pixelRatio);
         this.renderer.shadowMap.enabled = qCfg.enableShadow;
+        if (this.composer) {
+          this.composer.setPixelRatio(qCfg.pixelRatio);
+          this.composer.setSize(global.innerWidth, global.innerHeight);
+        }
         this.sunLight.castShadow = qCfg.enableShadow;
         if (this.sunLight.shadow.mapSize.width !== shadowSize || this.sunLight.shadow.mapSize.height !== shadowSize) {
           this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
@@ -667,6 +844,9 @@
         if (this.world) {
           this.world.enableShadow = qCfg.enableShadow;
           this.world.maxAmbientParticles = qCfg.maxWorldParticles;
+          if (typeof this.world.setQualityMode === 'function') {
+            this.world.setQualityMode(qCfg.mode);
+          }
           this.world.platforms.forEach((p) => {
             if (p.mesh) {
               p.mesh.castShadow = qCfg.enableShadow;
@@ -1269,6 +1449,7 @@
     _loadCoursePreview(courseDef) {
       this._clearRacersAndProjectiles();
       this.world.load(courseDef);
+      this._applyThemeLighting(courseDef);
 
       const rig = FourWheel.wheelchair.getRigDef(this.save.equippedRig);
       const qCfg = this._getQualityConfig();
@@ -1322,9 +1503,11 @@
       this.el.resultModal.classList.add('hidden');
       this.el.garageModal.classList.add('hidden');
       this.el.controlsModal.classList.add('hidden');
+      this._clearFinishCelebration();
 
       this._clearRacersAndProjectiles();
       this.world.load(courseDef);
+      this._applyThemeLighting(courseDef);
 
       this.simTime = 0;
       this.raceTime = 0;
@@ -1552,13 +1735,13 @@
     _flashScreen(kind) {
       if (!this.el.impactFlash) return;
       const el = this.el.impactFlash;
-      el.classList.remove('hit', 'respawn', 'boost');
+      if (this._flashClearTimer) clearTimeout(this._flashClearTimer);
+      el.classList.remove('hit', 'respawn', 'boost', 'celebrate');
       void el.offsetWidth;
       el.classList.add(kind);
-      if (this._flashClearTimer) clearTimeout(this._flashClearTimer);
       this._flashClearTimer = setTimeout(() => {
-        el.classList.remove('hit', 'respawn', 'boost');
-      }, 260);
+        el.classList.remove('hit', 'respawn', 'boost', 'celebrate');
+      }, kind === 'celebrate' ? 520 : 260);
     }
 
     _showToast(msg) {
@@ -1592,8 +1775,40 @@
       }
     }
 
+    _clearFinishCelebration() {
+      this.finishWaveTimer = 0;
+      this.finishModalDelay = 0;
+      this.finishActionsDelay = 0;
+      if (this.el.finishBanner) this.el.finishBanner.classList.add('hidden');
+      if (this.el.finishConfetti) {
+        this.el.finishConfetti.classList.add('hidden');
+        this.el.finishConfetti.innerHTML = '';
+      }
+      if (this.el.resultActionsLock) this.el.resultActionsLock.classList.add('hidden');
+      if (this.el.resultActions) this.el.resultActions.classList.remove('hidden');
+    }
+
+    _spawnCssConfetti() {
+      if (!this.el.finishConfetti) return;
+      const box = this.el.finishConfetti;
+      box.innerHTML = '';
+      const palette = ['#f5c16c', '#fb923c', '#ffffff', '#fde68a', '#f97316', '#cbd5e1'];
+      for (let i = 0; i < 42; i++) {
+        const piece = document.createElement('span');
+        piece.className = 'confetti-piece';
+        piece.style.left = `${(Math.random() * 100).toFixed(1)}%`;
+        piece.style.background = palette[i % palette.length];
+        piece.style.setProperty('--dur', `${(2.6 + Math.random() * 2.2).toFixed(2)}s`);
+        piece.style.setProperty('--delay', `${(Math.random() * 0.8).toFixed(2)}s`);
+        piece.style.setProperty('--drift', `${((Math.random() - 0.5) * 140).toFixed(0)}px`);
+        box.appendChild(piece);
+      }
+      box.classList.remove('hidden');
+    }
+
     returnToMenu() {
       this.state = 'menu';
+      this._clearFinishCelebration();
       FourWheel.audio.stopMusic();
       FourWheel.audio.updateRoll(0, false, false);
       if (this.el.speedLines) {
@@ -2024,7 +2239,14 @@
 
       const courseDef = this.world.def;
       const pPos = this.playerRacer.phys.pos;
-      this.particles.emitConfetti(pPos.clone().add(new THREE.Vector3(0, 2, 0)), 52);
+      this.particles.emitConfetti(pPos.clone().add(new THREE.Vector3(0, 2.2, 0)), 64);
+      this.particles.emitLandingRing(pPos, 1.35, 0xf5c16c);
+      this._flashScreen('celebrate');
+      this._spawnCssConfetti();
+      this.finishOrbitAngle = 0;
+      this.finishWaveTimer = 0.55;
+      this.finishModalDelay = 2.0; // Brief celebratory party before leaderboard/result opens
+      this.finishActionsDelay = 5.0; // 5 seconds countdown before continue options appear
 
       const rank = this._computeRaceRank();
       const diff = this._getBotDifficulty();
@@ -2054,17 +2276,26 @@
       writeSave(this.save);
       this._submitScoreToApi(courseDef.id, this.mode, this.raceTime);
 
+      const badgeText = isNewRecord ? 'REKOR BARU!' : 'FINISH!';
+      const titleText = this.mode === 'hardcore' ? 'PUNCAK TAKLUK!' : `JUARA ${rank}!`;
       this.el.hud.classList.add('hidden');
       this.el.touchControls.classList.add('hidden');
-      this.el.resultBadge.textContent = isNewRecord ? 'REKOR BARU!' : 'FINISH!';
-      this.el.resultTitle.textContent =
-        this.mode === 'hardcore' ? 'PUNCAK TAKLUK!' : `JUARA ${rank}!`;
+      this.el.resultBadge.textContent = badgeText;
+      this.el.resultTitle.textContent = titleText;
       this.el.resultSubtitle.textContent = `${courseDef.name} selesai dengan mulus.`;
       this.el.resultTime.textContent = formatTime(this.raceTime);
       this.el.resultBest.textContent = formatTime(this.save.records[recKey]);
       this.el.resultCoins.textContent = `+${this.sessionCoins}`;
       if (this.el.resultCombo) this.el.resultCombo.textContent = `${this.bestStuntCombo}x`;
-      this.el.resultModal.classList.remove('hidden');
+
+      // Show celebratory banner first; result modal & actions open with timed pacing
+      if (this.el.finishBannerBadge) this.el.finishBannerBadge.textContent = badgeText;
+      if (this.el.finishBannerTitle) this.el.finishBannerTitle.textContent = titleText;
+      if (this.el.finishBannerSub) this.el.finishBannerSub.textContent = 'Merayakan garis finish...';
+      if (this.el.finishBanner) this.el.finishBanner.classList.remove('hidden');
+      if (this.el.resultActions) this.el.resultActions.classList.add('hidden');
+      if (this.el.resultActionsLock) this.el.resultActionsLock.classList.remove('hidden');
+      if (this.el.resultLockSec) this.el.resultLockSec.textContent = '5';
     }
 
     _stepSimulation(dt) {
@@ -2106,6 +2337,36 @@
             setTimeout(() => {
               if (this.state !== 'countdown') this.el.countdownOverlay.classList.add('hidden');
             }, 520);
+          }
+        }
+        return;
+      }
+
+      if (this.state === 'finished') {
+        this.finishOrbitAngle += dt * 0.72;
+        this.finishWaveTimer -= dt;
+        if (this.finishWaveTimer <= 0 && this.playerRacer) {
+          this.finishWaveTimer = 0.72;
+          const pPos = this.playerRacer.phys.pos;
+          const burstPos = pPos.clone().add(
+            new THREE.Vector3((Math.random() - 0.5) * 8, 2.8 + Math.random() * 2.5, (Math.random() - 0.5) * 8)
+          );
+          this.particles.emitConfetti(burstPos, 28);
+          this.particles.emitBurst(burstPos, 16, [0xf5c16c, 0xfb923c, 0xffffff], 8, 12);
+        }
+        if (this.finishModalDelay > 0) {
+          this.finishModalDelay -= dt;
+          if (this.finishModalDelay <= 0) {
+            if (this.el.finishBanner) this.el.finishBanner.classList.add('hidden');
+            this.el.resultModal.classList.remove('hidden');
+          }
+        } else if (this.finishActionsDelay > 0) {
+          this.finishActionsDelay -= dt;
+          const secLeft = Math.max(0, Math.ceil(this.finishActionsDelay));
+          if (this.el.resultLockSec) this.el.resultLockSec.textContent = String(secLeft);
+          if (this.finishActionsDelay <= 0) {
+            if (this.el.resultActionsLock) this.el.resultActionsLock.classList.add('hidden');
+            if (this.el.resultActions) this.el.resultActions.classList.remove('hidden');
           }
         }
         return;
@@ -2210,6 +2471,21 @@
           target.z + Math.cos(sway) * 6.4
         );
         this.camera.lookAt(target.x, target.y + 1.35, target.z - 16);
+        return;
+      }
+
+      if (this.state === 'finished' && this.playerRacer) {
+        const target = this.playerRacer.phys.pos;
+        const rad = 8.4;
+        const desiredPos = TMP_DESIRED_POS.set(
+          target.x + Math.sin(this.finishOrbitAngle) * rad,
+          target.y + 3.8 + Math.sin(this.finishOrbitAngle * 2.0) * 0.45,
+          target.z + Math.cos(this.finishOrbitAngle) * rad
+        );
+        this.camPos.lerp(desiredPos, Math.min(1, dt * 4.5));
+        this.camLook.lerp(TMP_DESIRED_LOOK.set(target.x, target.y + 1.5, target.z), Math.min(1, dt * 6));
+        this.camera.position.copy(this.camPos);
+        this.camera.lookAt(this.camLook);
         return;
       }
 
@@ -2322,7 +2598,11 @@
         this._updateCamera(frameDt);
       }
 
-      this.renderer.render(this.scene, this.camera);
+      if (this._useBloomComposer()) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     }
   }
 
